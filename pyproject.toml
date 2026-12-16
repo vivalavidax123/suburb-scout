@@ -9,6 +9,10 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
+    "sqlalchemy>=2.0.36",
+    "psycopg[binary]>=3.2.0",
+    "alembic>=1.14.0",
+    "openpyxl>=3.1.5",
 ]
 
 [dependency-groups]
@@ -33,15 +37,25 @@ python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+module = ["openpyxl", "openpyxl.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = [
+    "integration: tests requiring a running local PostgreSQL database",
+]
 
 [tool.poe.tasks]
 up = "docker compose up -d"
 down = "docker compose down"
 dev = "uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
-test = "pytest"
+migrate = "alembic upgrade head"
+ingest = "python -m app.services.ingestion"
+test = "pytest -m 'not integration'"
+test-integration = "pytest -m integration"
 lint = [{ cmd = "ruff check ." }, { cmd = "ruff format --check ." }]
 format = [{ cmd = "ruff check --fix ." }, { cmd = "ruff format ." }]
 typecheck = "mypy app tests"
