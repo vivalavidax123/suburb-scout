@@ -1,0 +1,48 @@
+[project]
+name = "suburb-scout"
+version = "0.1.0"
+description = "Melbourne suburb recommendation agent backend"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.28.0",
+    "ruff>=0.9.0",
+    "mypy>=1.14.0",
+    "pre-commit>=4.0.0",
+    "poethepoet>=0.32.0",
+]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.poe.tasks]
+up = "docker compose up -d"
+down = "docker compose down"
+dev = "uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
+test = "pytest"
+lint = [{ cmd = "ruff check ." }, { cmd = "ruff format --check ." }]
+format = [{ cmd = "ruff check --fix ." }, { cmd = "ruff format ." }]
+typecheck = "mypy app tests"
+check = ["lint", "typecheck", "test"]

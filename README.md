@@ -1,0 +1,73 @@
+# Suburb Scout
+
+Melbourne suburb recommendation agent backend built with FastAPI, PostgreSQL (`pgvector`), Redis, Amazon Bedrock, and Terraform.
+
+Users describe housing preferences in natural language (budget, commute time to CBD, safety, lifestyle), and the agent orchestrates deterministic SQL tools, public transport lookups, and hybrid RAG retrieval to recommend suburbs with grounded explanations.
+
+## Architecture
+
+The codebase follows a strict inward-pointing layered architecture:
+
+```text
+app/api/           -> HTTP routes, request/response schemas, dependency wiring
+app/services/      -> Business logic, agent loop, caching, orchestration
+app/repositories/  -> PostgreSQL, Redis, and external API adapters
+app/domain/        -> Pure domain models and port interfaces (framework-free)
+```
+
+### Target Cloud Topology (AWS `ap-southeast-2`)
+
+- **Compute**: API Gateway (HTTP API) -> AWS Lambda (FastAPI container image via Lambda Web Adapter)
+- **Database**: Amazon RDS PostgreSQL (`pgvector`) for suburb metrics and vector search
+- **LLM & Embeddings**: Amazon Bedrock (Converse API + Titan Embeddings V2) behind a Port & Adapter interface
+- **Cache & Rate Limiting**: Redis (Upstash in cloud, local container in dev)
+- **IaC & CI/CD**: Terraform (S3 remote state) + GitHub Actions with OIDC
+
+## Local Quick Start
+
+### Prerequisites
+
+- Python 3.13 (managed automatically by `uv`)
+- [`uv`](https://docs.astral.sh/uv/)
+- Docker Desktop (for local PostgreSQL + `pgvector` and Redis)
+
+### Setup & Run
+
+```bash
+# 1. Install dependencies (including dev tools)
+uv sync --dev
+
+# 2. (Optional) Copy environment template
+cp .env.example .env
+
+# 3. Start local PostgreSQL (pgvector) and Redis
+uv run poe up
+
+# 4. Run the API server locally
+uv run poe dev
+```
+
+Verify the liveness endpoint:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+### Quality Checks
+
+```bash
+uv run poe lint       # ruff check + format check
+uv run poe typecheck  # mypy strict mode
+uv run poe test       # pytest suite
+uv run poe check      # run all checks
+```
+
+Stop local containers when finished:
+
+```bash
+uv run poe down
+```
+
+## Roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the full phased delivery plan.
