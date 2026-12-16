@@ -1,0 +1,161 @@
+suburb,property_type,period,median_weekly_rent,sample_count,annual_change_pct
+Melbourne,1br_flat,2025-Q4,540,1850,4.8
+Melbourne,2br_flat,2025-Q4,710,2420,5.2
+Melbourne,2br_house,2025-Q4,790,45,3.9
+Melbourne,3br_house,2025-Q4,960,30,4.1
+Carlton,1br_flat,2025-Q4,495,620,4.5
+Carlton,2br_flat,2025-Q4,660,540,5.0
+Carlton,2br_house,2025-Q4,760,115,4.2
+Carlton,3br_house,2025-Q4,930,90,4.6
+Carlton North,1br_flat,2025-Q4,490,95,4.0
+Carlton North,2br_flat,2025-Q4,650,140,4.3
+Carlton North,2br_house,2025-Q4,780,110,4.7
+Carlton North,3br_house,2025-Q4,960,85,4.9
+Parkville,1br_flat,2025-Q4,485,210,3.8
+Parkville,2br_flat,2025-Q4,640,260,4.1
+Parkville,2br_house,2025-Q4,770,60,4.4
+Parkville,3br_house,2025-Q4,950,55,4.5
+North Melbourne,1br_flat,2025-Q4,480,390,4.2
+North Melbourne,2br_flat,2025-Q4,630,480,4.6
+North Melbourne,2br_house,2025-Q4,740,130,4.0
+North Melbourne,3br_house,2025-Q4,890,95,4.3
+Fitzroy,1br_flat,2025-Q4,530,240,4.9
+Fitzroy,2br_flat,2025-Q4,700,310,5.3
+Fitzroy,2br_house,2025-Q4,810,140,4.8
+Fitzroy,3br_house,2025-Q4,1020,95,5.1
+Collingwood,1br_flat,2025-Q4,520,270,4.7
+Collingwood,2br_flat,2025-Q4,690,340,5.1
+Collingwood,2br_house,2025-Q4,790,105,4.5
+Collingwood,3br_house,2025-Q4,970,70,4.8
+Richmond,1br_flat,2025-Q4,515,610,4.6
+Richmond,2br_flat,2025-Q4,680,780,5.0
+Richmond,2br_house,2025-Q4,790,260,4.4
+Richmond,3br_house,2025-Q4,980,210,4.9
+South Yarra,1br_flat,2025-Q4,535,740,5.1
+South Yarra,2br_flat,2025-Q4,705,890,5.4
+South Yarra,2br_house,2025-Q4,840,160,4.9
+South Yarra,3br_house,2025-Q4,1050,120,5.2
+Prahran,1br_flat,2025-Q4,510,360,4.8
+Prahran,2br_flat,2025-Q4,670,410,5.0
+Prahran,2br_house,2025-Q4,800,150,4.6
+Prahran,3br_house,2025-Q4,990,110,4.8
+St Kilda,1br_flat,2025-Q4,490,680,4.4
+St Kilda,2br_flat,2025-Q4,650,740,4.7
+St Kilda,2br_house,2025-Q4,780,125,4.2
+St Kilda,3br_house,2025-Q4,960,90,4.5
+Southbank,1br_flat,2025-Q4,550,920,5.0
+Southbank,2br_flat,2025-Q4,730,1180,5.4
+Southbank,2br_house,2025-Q4,820,25,4.1
+Southbank,3br_house,2025-Q4,980,20,4.3
+Docklands,1br_flat,2025-Q4,545,640,4.9
+Docklands,2br_flat,2025-Q4,720,860,5.2
+Docklands,2br_house,2025-Q4,810,20,4.0
+Docklands,3br_house,2025-Q4,960,18,4.2
+Brunswick,1br_flat,2025-Q4,465,450,4.3
+Brunswick,2br_flat,2025-Q4,610,580,4.7
+Brunswick,2br_house,2025-Q4,710,240,4.5
+Brunswick,3br_house,2025-Q4,850,190,4.6
+Brunswick East,1br_flat,2025-Q4,475,310,4.2
+Brunswick East,2br_flat,2025-Q4,620,420,4.5
+Brunswick East,2br_house,2025-Q4,720,135,4.3
+Brunswick East,3br_house,2025-Q4,860,110,4.5
+Coburg,1br_flat,2025-Q4,430,260,4.1
+Coburg,2br_flat,2025-Q4,560,340,4.4
+Coburg,2br_house,2025-Q4,650,210,4.2
+Coburg,3br_house,2025-Q4,760,260,4.5
+Preston,1br_flat,2025-Q4,420,310,4.0
+Preston,2br_flat,2025-Q4,545,420,4.3
+Preston,2br_house,2025-Q4,620,250,4.1
+Preston,3br_house,2025-Q4,720,310,4.4
+Reservoir,1br_flat,2025-Q4,390,290,3.8
+Reservoir,2br_flat,2025-Q4,500,460,4.1
+Reservoir,2br_house,2025-Q4,560,320,3.9
+Reservoir,3br_house,2025-Q4,640,410,4.2
+Northcote,1br_flat,2025-Q4,470,320,4.4
+Northcote,2br_flat,2025-Q4,615,390,4.6
+Northcote,2br_house,2025-Q4,730,220,4.5
+Northcote,3br_house,2025-Q4,880,195,4.8
+Hawthorn,1br_flat,2025-Q4,475,520,4.5
+Hawthorn,2br_flat,2025-Q4,630,610,4.8
+Hawthorn,2br_house,2025-Q4,760,150,4.6
+Hawthorn,3br_house,2025-Q4,950,145,4.9
+Kew,1br_flat,2025-Q4,470,290,4.2
+Kew,2br_flat,2025-Q4,625,370,4.5
+Kew,2br_house,2025-Q4,770,130,4.4
+Kew,3br_house,2025-Q4,980,180,4.7
+Camberwell,1br_flat,2025-Q4,465,240,4.1
+Camberwell,2br_flat,2025-Q4,620,310,4.4
+Camberwell,2br_house,2025-Q4,750,120,4.3
+Camberwell,3br_house,2025-Q4,940,175,4.6
+Malvern,1br_flat,2025-Q4,485,180,4.3
+Malvern,2br_flat,2025-Q4,645,230,4.6
+Malvern,2br_house,2025-Q4,790,95,4.5
+Malvern,3br_house,2025-Q4,1010,115,4.8
+Caulfield,1br_flat,2025-Q4,455,210,4.2
+Caulfield,2br_flat,2025-Q4,600,280,4.5
+Caulfield,2br_house,2025-Q4,710,90,4.1
+Caulfield,3br_house,2025-Q4,870,110,4.4
+Bentleigh,1br_flat,2025-Q4,440,190,4.0
+Bentleigh,2br_flat,2025-Q4,580,290,4.3
+Bentleigh,2br_house,2025-Q4,680,150,4.2
+Bentleigh,3br_house,2025-Q4,820,210,4.5
+Carnegie,1br_flat,2025-Q4,450,310,4.3
+Carnegie,2br_flat,2025-Q4,585,430,4.6
+Carnegie,2br_house,2025-Q4,680,130,4.2
+Carnegie,3br_house,2025-Q4,810,145,4.4
+Oakleigh,1br_flat,2025-Q4,430,170,4.1
+Oakleigh,2br_flat,2025-Q4,560,240,4.4
+Oakleigh,2br_house,2025-Q4,640,120,4.0
+Oakleigh,3br_house,2025-Q4,740,140,4.3
+Clayton,1br_flat,2025-Q4,420,410,4.2
+Clayton,2br_flat,2025-Q4,550,490,4.5
+Clayton,2br_house,2025-Q4,610,140,4.0
+Clayton,3br_house,2025-Q4,690,220,4.3
+Burwood,1br_flat,2025-Q4,425,210,3.9
+Burwood,2br_flat,2025-Q4,560,270,4.2
+Burwood,2br_house,2025-Q4,640,130,4.0
+Burwood,3br_house,2025-Q4,750,185,4.2
+Box Hill,1br_flat,2025-Q4,455,460,4.5
+Box Hill,2br_flat,2025-Q4,595,580,4.8
+Box Hill,2br_house,2025-Q4,650,120,4.2
+Box Hill,3br_house,2025-Q4,760,155,4.4
+Doncaster,1br_flat,2025-Q4,460,280,4.1
+Doncaster,2br_flat,2025-Q4,590,390,4.3
+Doncaster,2br_house,2025-Q4,660,115,4.0
+Doncaster,3br_house,2025-Q4,790,210,4.3
+Balwyn,1br_flat,2025-Q4,460,140,4.0
+Balwyn,2br_flat,2025-Q4,605,190,4.2
+Balwyn,2br_house,2025-Q4,720,95,4.1
+Balwyn,3br_house,2025-Q4,910,160,4.5
+Glen Waverley,1br_flat,2025-Q4,450,240,4.1
+Glen Waverley,2br_flat,2025-Q4,590,340,4.4
+Glen Waverley,2br_house,2025-Q4,660,150,4.2
+Glen Waverley,3br_house,2025-Q4,780,320,4.5
+Footscray,1br_flat,2025-Q4,420,430,4.3
+Footscray,2br_flat,2025-Q4,540,560,4.6
+Footscray,2br_house,2025-Q4,620,175,4.2
+Footscray,3br_house,2025-Q4,720,160,4.4
+Yarraville,1br_flat,2025-Q4,445,170,4.1
+Yarraville,2br_flat,2025-Q4,580,230,4.4
+Yarraville,2br_house,2025-Q4,690,190,4.3
+Yarraville,3br_house,2025-Q4,820,175,4.6
+Seddon,1br_flat,2025-Q4,440,120,4.0
+Seddon,2br_flat,2025-Q4,575,155,4.3
+Seddon,2br_house,2025-Q4,685,115,4.2
+Seddon,3br_house,2025-Q4,810,95,4.4
+Moonee Ponds,1br_flat,2025-Q4,450,310,4.2
+Moonee Ponds,2br_flat,2025-Q4,585,410,4.5
+Moonee Ponds,2br_house,2025-Q4,680,145,4.1
+Moonee Ponds,3br_house,2025-Q4,810,160,4.4
+Essendon,1br_flat,2025-Q4,435,280,4.0
+Essendon,2br_flat,2025-Q4,565,370,4.3
+Essendon,2br_house,2025-Q4,670,155,4.1
+Essendon,3br_house,2025-Q4,800,190,4.4
+Sunshine,1br_flat,2025-Q4,365,190,3.9
+Sunshine,2br_flat,2025-Q4,470,260,4.1
+Sunshine,2br_house,2025-Q4,520,180,3.8
+Sunshine,3br_house,2025-Q4,590,210,4.0
+Werribee,1br_flat,2025-Q4,340,210,3.6
+Werribee,2br_flat,2025-Q4,435,340,3.9
+Werribee,2br_house,2025-Q4,480,390,3.7
+Werribee,3br_house,2025-Q4,530,520,4.0

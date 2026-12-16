@@ -43,7 +43,11 @@ cp .env.example .env
 # 3. Start local PostgreSQL (pgvector) and Redis
 uv run poe up
 
-# 4. Run the API server locally
+# 4. Run database migrations and idempotent data ingestion
+uv run poe migrate
+uv run poe ingest
+
+# 5. Run the API server locally
 uv run poe dev
 ```
 
@@ -56,10 +60,11 @@ curl http://127.0.0.1:8000/health
 ### Quality Checks
 
 ```bash
-uv run poe lint       # ruff check + format check
-uv run poe typecheck  # mypy strict mode
-uv run poe test       # pytest suite
-uv run poe check      # run all checks
+uv run poe lint              # ruff check + format check
+uv run poe typecheck         # mypy strict mode
+uv run poe test              # fast unit tests (no Docker required)
+uv run poe test-integration  # PostgreSQL integration tests
+uv run poe check             # run lint + typecheck + unit tests
 ```
 
 Stop local containers when finished:
@@ -67,6 +72,14 @@ Stop local containers when finished:
 ```bash
 uv run poe down
 ```
+
+## Data Sources
+
+The `data/seed/` directory provides an illustrative Greater Melbourne baseline (`source="seed_dffh"` / `source="seed_csa"`) aligned to Victorian Government open data schemas for reproducible local runs. Official quarterly `.xlsx` imports (`source="dffh_xlsx"` / `source="csa_xlsx"`) take precedence and are never overwritten by re-running the seed:
+
+- **Rental medians**: Victorian Department of Families, Fairness and Housing (DFFH) / Homes Victoria *Quarterly Rental Report* via DataVic ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- **Crime statistics**: Crime Statistics Agency (CSA) Victoria *Recorded Offences* ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- **Suburb geography & population**: Australian Bureau of Statistics (ABS) 2021 Census SAL ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## Roadmap
 
