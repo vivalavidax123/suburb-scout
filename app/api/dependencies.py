@@ -1,0 +1,171 @@
+"""FastAPI dependencies for DB sessions, readiness probes, API key auth, and rate limiting."""
+
+from collections.abc import Iterator
+from typing import Annotated
+
+import redis
+import structlog
+from fastapi import Depends, Header, Request, Response
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import Settings
+from app.domain.auth import ApiKeyPrincipal, hash_api_key, verify_api_key_hash
+from app.domain.errors import RateLimitExceededError, ServiceUnavailableError, UnauthorizedError
+from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
+from app.repositories.api_key_repo import ApiKeyRepository
+from app.repositories.db import create_db_engine, create_session_factory
+from app.repositories.rate_limiter import RedisTokenBucketRateLimiter
+
+# Errors meaning PostgreSQL is unreachable; other SQLAlchemy errors are bugs and surface as 500.
+DB_UNAVAILABLE_ERRORS = (OperationalError, InterfaceError, PoolTimeoutError)
+
+logger = structlog.get_logger("app.dependencies")
+
+
+def _log_readiness_failure(dependency: str, error_type: str) -> None:
+    logger.warning("readiness_check_failed", dependency=dependency, error_type=error_type)
+
+
+def get_or_create_engine(request: Request) -> Engine:
+    """Lazily initialize and cache the SQLAlchemy engine on app.state."""
+    engine: Engine | None = getattr(request.app.state, "engine", None)
+    if engine is None:
+        settings: Settings = request.app.state.settings
+        engine = create_db_engine(settings.database_url)
+        request.app.state.engine = engine
+        request.app.state.owns_engine = True
+        request.app.state.session_factory = create_session_factory(engine)
+    return engine
+
+
+def get_or_create_session_factory(request: Request) -> sessionmaker[Session]:
+    """Return the cached SQLAlchemy session factory."""
+    factory: sessionmaker[Session] | None = getattr(request.app.state, "session_factory", None)
+    if factory is None:
+        engine = get_or_create_engine(request)
+        factory = create_session_factory(engine)
+        request.app.state.session_factory = factory
+    return factory
+
+
+def get_or_create_redis(request: Request) -> redis.Redis:
+    """Lazily initialize and cache the Redis client on app.state."""
+    client: redis.Redis | None = getattr(request.app.state, "redis_client", None)
+    if client is None:
+        settings: Settings = request.app.state.settings
+        client = redis.Redis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_connect_timeout=2.0,
+            socket_timeout=2.0,
+        )
+        request.app.state.redis_client = client
+        request.app.state.owns_redis = True
+    return client
+
+
+def get_or_create_rate_limiter(request: Request) -> RateLimiter:
+    """Return an injected RateLimiter or lazily build the Redis Lua rate limiter."""
+    limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+    if limiter is None:
+        limiter = RedisTokenBucketRateLimiter(get_or_create_redis(request))
+        request.app.state.rate_limiter = limiter
+    return limiter
+
+
+def get_db_session(request: Request) -> Iterator[Session]:
+    """Yield a SQLAlchemy Session per request and close it cleanly."""
+    factory = get_or_create_session_factory(request)
+    with factory() as session:
+        yield session
+
+
+class BackingServiceReadinessChecker:
+    """Probes PostgreSQL (SELECT 1) and Redis (PING) for GET /ready."""
+
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def check(self) -> dict[str, str]:
+        checks: dict[str, str] = {}
+        try:
+            engine = get_or_create_engine(self._request)
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            checks["postgres"] = "ok"
+        except SQLAlchemyError as exc:
+            checks["postgres"] = "error"
+            _log_readiness_failure("postgres", type(exc).__name__)
+
+        try:
+            client = get_or_create_redis(self._request)
+            checks["redis"] = "ok" if client.ping() else "error"
+        except redis.RedisError as exc:
+            checks["redis"] = "error"
+            _log_readiness_failure("redis", type(exc).__name__)
+
+        return checks
+
+
+def get_readiness_checker(request: Request) -> ReadinessChecker:
+    """Return an injected ReadinessChecker or the default Postgres + Redis prober."""
+    checker: ReadinessChecker | None = getattr(request.app.state, "readiness_checker", None)
+    if checker is not None:
+        return checker
+    return BackingServiceReadinessChecker(request)
+
+
+def _lookup_api_key(request: Request, key_hash: str) -> ApiKeyPrincipal | None:
+    store: ApiKeyLookup | None = getattr(request.app.state, "api_key_store", None)
+    if store is not None:
+        return store.get_by_hash(key_hash)
+
+    try:
+        factory = get_or_create_session_factory(request)
+        with factory() as session:
+            return ApiKeyRepository(session).get_by_hash(key_hash)
+    except DB_UNAVAILABLE_ERRORS as exc:
+        raise ServiceUnavailableError("Authentication store is temporarily unavailable.") from exc
+
+
+def require_authenticated_client(
+    request: Request,
+    response: Response,
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+) -> ApiKeyPrincipal:
+    """Authenticate X-API-Key against hashed storage and enforce token-bucket rate limits."""
+    raw_key = (x_api_key or "").strip()
+    if not raw_key:
+        raise UnauthorizedError()
+
+    key_hash = hash_api_key(raw_key)
+    principal = _lookup_api_key(request, key_hash)
+    if (
+        principal is None
+        or not principal.is_active
+        or not verify_api_key_hash(raw_key, principal.key_hash)
+    ):
+        raise UnauthorizedError()
+
+    limiter = get_or_create_rate_limiter(request)
+    decision = limiter.check(
+        str(principal.id),
+        capacity=principal.rate_limit_capacity,
+        refill_per_sec=principal.rate_limit_refill_per_sec,
+    )
+    if not decision.allowed:
+        raise RateLimitExceededError(
+            limit=decision.limit,
+            retry_after_secs=decision.retry_after_secs,
+        )
+
+    response.headers["X-RateLimit-Limit"] = str(decision.limit)
+    response.headers["X-RateLimit-Remaining"] = str(decision.remaining)
+    return principal
+
+
+AuthenticatedClient = Annotated[ApiKeyPrincipal, Depends(require_authenticated_client)]
+DbSession = Annotated[Session, Depends(get_db_session)]

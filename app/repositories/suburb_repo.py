@@ -5,7 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import func, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.domain.models import CrimeMetricRecord, RentalMetricRecord, SuburbRecord
 from app.repositories.orm import CrimeMetricORM, IngestionRunORM, RentalMetricORM, SuburbORM
@@ -199,6 +199,46 @@ class SuburbRepository:
         return self._session.scalar(
             select(SuburbORM).where(SuburbORM.name_normalized == name_normalized)
         )
+
+    def list_suburbs(
+        self,
+        *,
+        region: str | None = None,
+        max_commute_mins: int | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[SuburbORM], int]:
+        """List suburbs with optional region/commute filters and deterministic ordering."""
+        filters = []
+        if region is not None and region.strip():
+            filters.append(func.lower(SuburbORM.region) == region.strip().lower())
+        if max_commute_mins is not None:
+            filters.append(SuburbORM.cbd_commute_mins <= max_commute_mins)
+
+        count_stmt = select(func.count(SuburbORM.id)).where(*filters)
+        total = self._session.scalar(count_stmt) or 0
+
+        items_stmt = (
+            select(SuburbORM)
+            .where(*filters)
+            .order_by(SuburbORM.name_normalized.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        items = list(self._session.scalars(items_stmt).all())
+        return items, total
+
+    def get_by_slug_with_metrics(self, slug: str) -> SuburbORM | None:
+        """Fetch a single suburb by slug with rental and crime metrics eagerly loaded."""
+        stmt = (
+            select(SuburbORM)
+            .options(
+                selectinload(SuburbORM.rental_metrics),
+                selectinload(SuburbORM.crime_metrics),
+            )
+            .where(SuburbORM.slug == slug.strip().lower())
+        )
+        return self._session.scalar(stmt)
 
     def count_summary(self) -> dict[str, int]:
         """Return table row counts across all Phase 1 tables."""
