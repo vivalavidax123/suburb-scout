@@ -47,15 +47,23 @@ uv run poe up
 uv run poe migrate
 uv run poe ingest
 
-# 5. Run the API server locally
+# 5. Create a local API key (stored as SHA-256 hash only)
+uv run poe create-api-key --name local-dev
+
+# 6. Run the API server locally
 uv run poe dev
 ```
 
-Verify the liveness endpoint:
+Verify the liveness, readiness, and authenticated suburb endpoints:
 
 ```bash
 curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/ready
+curl -H "X-API-Key: <your-api-key>" "http://127.0.0.1:8000/v1/suburbs?max_commute_mins=25&limit=5"
+curl -H "X-API-Key: <your-api-key>" http://127.0.0.1:8000/v1/suburbs/carlton-north
 ```
+
+All `/v1/*` endpoints require `X-API-Key`, enforce atomic Redis Lua token-bucket rate limiting (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `429` + `Retry-After` when exhausted), propagate `X-Request-ID`, and return errors in RFC 9457 (`application/problem+json`) format.
 
 ### Quality Checks
 

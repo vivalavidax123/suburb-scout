@@ -1,23 +1,77 @@
 """FastAPI application factory and ASGI entrypoint."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import redis
 from fastapi import FastAPI
+from sqlalchemy import Engine
 
 from app import __version__
+from app.api.errors import register_exception_handlers
 from app.api.health import router as health_router
+from app.api.middleware import RequestContextMiddleware
+from app.api.suburbs import router as suburbs_router
 from app.config import Settings, get_settings
+from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
+from app.logging import configure_logging
+from app.repositories.db import create_session_factory
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+@asynccontextmanager
+async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """Dispose app-owned database and Redis connections cleanly on shutdown."""
+    try:
+        yield
+    finally:
+        if getattr(application.state, "owns_engine", False):
+            engine: Engine | None = getattr(application.state, "engine", None)
+            if engine is not None:
+                engine.dispose()
+        if getattr(application.state, "owns_redis", False):
+            client: redis.Redis | None = getattr(application.state, "redis_client", None)
+            if client is not None:
+                client.close()
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    engine: Engine | None = None,
+    redis_client: redis.Redis | None = None,
+    rate_limiter: RateLimiter | None = None,
+    api_key_store: ApiKeyLookup | None = None,
+    readiness_checker: ReadinessChecker | None = None,
+) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     resolved_settings = settings if settings is not None else get_settings()
+    configure_logging(resolved_settings.log_level)
+
     application = FastAPI(
         title=resolved_settings.app_name,
         version=__version__,
+        lifespan=_lifespan,
     )
     if settings is not None:
         application.dependency_overrides[get_settings] = lambda: settings
 
+    application.state.settings = resolved_settings
+    application.state.engine = engine
+    application.state.owns_engine = False
+    application.state.session_factory = (
+        create_session_factory(engine) if engine is not None else None
+    )
+    application.state.redis_client = redis_client
+    application.state.owns_redis = False
+    application.state.rate_limiter = rate_limiter
+    application.state.api_key_store = api_key_store
+    application.state.readiness_checker = readiness_checker
+
+    register_exception_handlers(application)
+    application.add_middleware(RequestContextMiddleware)
+
     application.include_router(health_router)
+    application.include_router(suburbs_router)
     return application
 
 
