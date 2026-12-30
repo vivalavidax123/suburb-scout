@@ -18,6 +18,7 @@ from app.domain.agent import (
 )
 from app.domain.errors import ServiceUnavailableError
 from app.domain.models import PropertyType, ScoringProfile
+from app.domain.observability import estimate_llm_cost
 from app.services.tools import ToolRegistry
 
 _MIN_SYNTHESIS_BUDGET_SECS = 2.0
@@ -43,6 +44,7 @@ class AgentStepTrace:
     input_tokens: int
     output_tokens: int
     latency_ms: float
+    estimated_cost_usd: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +75,8 @@ class AgentRunResult:
     total_output_tokens: int
     total_latency_ms: float
     stopped_reason: str
+    estimated_cost_usd: float = 0.0
+    pricing_known: bool = True
 
 
 def _build_system_prompt(profile: ScoringProfile, property_type: PropertyType) -> str:
@@ -335,6 +339,7 @@ class AgentOrchestrator:
         model_id = ""
         final_answer = ""
         stopped_reason = "end_turn"
+        all_pricing_known = True
 
         for step in range(1, self._max_steps + 1):
             call_start = self._clock()
@@ -352,6 +357,13 @@ class AgentOrchestrator:
             model_id = response.model_id
             total_in += response.usage.input_tokens
             total_out += response.usage.output_tokens
+            step_cost = estimate_llm_cost(
+                response.model_id,
+                response.usage.input_tokens,
+                response.usage.output_tokens,
+            )
+            if not step_cost.pricing_known:
+                all_pricing_known = False
 
             if not response.tool_calls:
                 trace.append(
@@ -361,6 +373,7 @@ class AgentOrchestrator:
                         input_tokens=response.usage.input_tokens,
                         output_tokens=response.usage.output_tokens,
                         latency_ms=response.latency_ms,
+                        estimated_cost_usd=step_cost.cost_usd,
                     )
                 )
                 final_answer = response.text
@@ -376,6 +389,7 @@ class AgentOrchestrator:
                         input_tokens=response.usage.input_tokens,
                         output_tokens=response.usage.output_tokens,
                         latency_ms=response.latency_ms,
+                        estimated_cost_usd=step_cost.cost_usd,
                     )
                 )
                 stopped_reason = "time_budget_exceeded"
@@ -394,6 +408,7 @@ class AgentOrchestrator:
                     input_tokens=response.usage.input_tokens,
                     output_tokens=response.usage.output_tokens,
                     latency_ms=response.latency_ms,
+                    estimated_cost_usd=step_cost.cost_usd,
                 )
             )
 
@@ -438,6 +453,13 @@ class AgentOrchestrator:
                     model_id = synthesis.model_id
                     total_in += synthesis.usage.input_tokens
                     total_out += synthesis.usage.output_tokens
+                    synth_cost = estimate_llm_cost(
+                        synthesis.model_id,
+                        synthesis.usage.input_tokens,
+                        synthesis.usage.output_tokens,
+                    )
+                    if not synth_cost.pricing_known:
+                        all_pricing_known = False
                     trace.append(
                         AgentStepTrace(
                             step=step + 1,
@@ -445,12 +467,14 @@ class AgentOrchestrator:
                             input_tokens=synthesis.usage.input_tokens,
                             output_tokens=synthesis.usage.output_tokens,
                             latency_ms=synthesis.latency_ms,
+                            estimated_cost_usd=synth_cost.cost_usd,
                         )
                     )
                     final_answer = synthesis.text or final_answer
                 break
 
         total_latency_ms = round((self._clock() - run_start) * 1000.0, 2)
+        total_cost_usd = round(sum(step_trace.estimated_cost_usd for step_trace in trace), 8)
         recommendations = _select_recommendations(final_answer, grounded)
 
         return AgentRunResult(
@@ -463,4 +487,6 @@ class AgentOrchestrator:
             total_output_tokens=total_out,
             total_latency_ms=total_latency_ms,
             stopped_reason=stopped_reason,
+            estimated_cost_usd=total_cost_usd,
+            pricing_known=all_pricing_known,
         )
