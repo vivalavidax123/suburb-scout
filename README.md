@@ -61,7 +61,13 @@ curl http://127.0.0.1:8000/health
 curl http://127.0.0.1:8000/ready
 curl -H "X-API-Key: <your-api-key>" "http://127.0.0.1:8000/v1/suburbs?max_commute_mins=25&limit=5"
 curl -H "X-API-Key: <your-api-key>" http://127.0.0.1:8000/v1/suburbs/carlton-north
+curl -X POST http://127.0.0.1:8000/v1/chat \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: <your-api-key>" \
+  -d '{"message": "Recommend 3 safe suburbs under $550/wk within 30 mins of CBD", "profile": "student", "property_type": "1br_flat"}'
 ```
+
+`POST /v1/chat` runs a bounded multi-step tool-calling agent over Amazon Bedrock Converse API (`BEDROCK_MODEL_ID`, default `amazon.nova-micro-v1:0` in `ap-southeast-2`) with parameterized SQL tools (`search_suburbs`, `get_suburb_profile`, `compare_suburbs`, `score_suburb`, `commute_time`), returning a grounded answer, structured suburb recommendations, per-step tool traces, and token usage. With `property_type: "all"`, rent is the reported all-properties median for the suburb's latest quarter; if none exists, it is derived as the unweighted median of that quarter's per-property-type medians (tool results mark which via `rent_basis`).
 
 All `/v1/*` endpoints require `X-API-Key`, enforce atomic Redis Lua token-bucket rate limiting (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `429` + `Retry-After` when exhausted), propagate `X-Request-ID`, and return errors in RFC 9457 (`application/problem+json`) format.
 

@@ -8,14 +8,17 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 
 from app import __version__
+from app.api.chat import router as chat_router
 from app.api.errors import register_exception_handlers
 from app.api.health import router as health_router
 from app.api.middleware import RequestContextMiddleware
 from app.api.suburbs import router as suburbs_router
 from app.config import Settings, get_settings
+from app.domain.agent import CommuteProvider, LLMClient
 from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
 from app.logging import configure_logging
 from app.repositories.db import create_session_factory
+from app.services.tools import ToolRegistry
 
 
 @asynccontextmanager
@@ -42,6 +45,9 @@ def create_app(
     rate_limiter: RateLimiter | None = None,
     api_key_store: ApiKeyLookup | None = None,
     readiness_checker: ReadinessChecker | None = None,
+    llm_client: LLMClient | None = None,
+    tool_registry: ToolRegistry | None = None,
+    commute_provider: CommuteProvider | None = None,
 ) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     resolved_settings = settings if settings is not None else get_settings()
@@ -66,12 +72,16 @@ def create_app(
     application.state.rate_limiter = rate_limiter
     application.state.api_key_store = api_key_store
     application.state.readiness_checker = readiness_checker
+    application.state.llm_client = llm_client
+    application.state.tool_registry = tool_registry
+    application.state.commute_provider = commute_provider
 
     register_exception_handlers(application)
     application.add_middleware(RequestContextMiddleware)
 
     application.include_router(health_router)
     application.include_router(suburbs_router)
+    application.include_router(chat_router)
     return application
 
 
