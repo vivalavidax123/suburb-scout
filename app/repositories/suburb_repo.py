@@ -439,6 +439,49 @@ class SuburbRepository:
         suburb, prop, rent, period, basis, crime_rate, crime_year = row
         return self._row_to_search_record(suburb, prop, rent, period, basis, crime_rate, crime_year)
 
+    def find_suburbs_by_ids_with_latest_metrics(
+        self,
+        suburb_ids: Sequence[int],
+        *,
+        property_type: PropertyType = PropertyType.ONE_BR_FLAT,
+    ) -> dict[int, SuburbSearchRow]:
+        """Fetch suburbs by primary keys joined with latest rent and crime metrics."""
+        if not suburb_ids:
+            return {}
+
+        latest_rent = self._latest_rent_subquery(property_type)
+        latest_crime = (
+            select(
+                CrimeMetricORM.suburb_id.label("suburb_id"),
+                CrimeMetricORM.rate_per_100k.label("crime_rate_per_100k"),
+                CrimeMetricORM.year.label("crime_year"),
+            )
+            .distinct(CrimeMetricORM.suburb_id)
+            .order_by(CrimeMetricORM.suburb_id, CrimeMetricORM.year.desc())
+            .subquery()
+        )
+        stmt = (
+            select(
+                SuburbORM,
+                latest_rent.c.property_type,
+                latest_rent.c.median_weekly_rent,
+                latest_rent.c.rent_period,
+                latest_rent.c.rent_basis,
+                latest_crime.c.crime_rate_per_100k,
+                latest_crime.c.crime_year,
+            )
+            .outerjoin(latest_rent, SuburbORM.id == latest_rent.c.suburb_id)
+            .outerjoin(latest_crime, SuburbORM.id == latest_crime.c.suburb_id)
+            .where(SuburbORM.id.in_(list(suburb_ids)))
+        )
+        rows = self._session.execute(stmt).all()
+        return {
+            suburb.id: self._row_to_search_record(
+                suburb, prop, rent, period, basis, crime_rate, crime_year
+            )
+            for suburb, prop, rent, period, basis, crime_rate, crime_year in rows
+        }
+
     def count_summary(self) -> dict[str, int]:
         """Return table row counts across all Phase 1 tables."""
         return {

@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     ptv_dev_id: str | None = None
     ptv_api_key: str | None = None
 
+    embedding_provider: Literal["local", "bedrock"] = "local"
+    bedrock_embedding_model_id: str = "amazon.titan-embed-text-v2:0"
+    embedding_dimensions: Literal[1024] = 1024
+
+    cache_enabled: bool = True
+    cache_embedding_ttl_secs: int = Field(default=604800, ge=60)
+    cache_llm_ttl_secs: int = Field(default=3600, ge=60)
+    cache_commute_ttl_secs: int = Field(default=900, ge=60)
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -15,8 +15,11 @@ from app.api.middleware import RequestContextMiddleware
 from app.api.suburbs import router as suburbs_router
 from app.config import Settings, get_settings
 from app.domain.agent import CommuteProvider, LLMClient
+from app.domain.cache import CacheStore
 from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
+from app.domain.rag import EmbeddingClient
 from app.logging import configure_logging
+from app.repositories.cache import CacheMetrics
 from app.repositories.db import create_session_factory
 from app.services.tools import ToolRegistry
 
@@ -48,6 +51,8 @@ def create_app(
     llm_client: LLMClient | None = None,
     tool_registry: ToolRegistry | None = None,
     commute_provider: CommuteProvider | None = None,
+    embedding_client: EmbeddingClient | None = None,
+    cache_store: CacheStore | None = None,
 ) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     resolved_settings = settings if settings is not None else get_settings()
@@ -75,6 +80,10 @@ def create_app(
     application.state.llm_client = llm_client
     application.state.tool_registry = tool_registry
     application.state.commute_provider = commute_provider
+    application.state.embedding_client = embedding_client
+    application.state.cache_store = cache_store
+    application.state.explicit_cache_store = cache_store is not None
+    application.state.cache_metrics = CacheMetrics()
 
     register_exception_handlers(application)
     application.add_middleware(RequestContextMiddleware)

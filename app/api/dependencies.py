@@ -14,11 +14,24 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import Settings
 from app.domain.agent import CommuteProvider, LLMClient
 from app.domain.auth import ApiKeyPrincipal, hash_api_key, verify_api_key_hash
+from app.domain.cache import CacheStore
 from app.domain.errors import RateLimitExceededError, ServiceUnavailableError, UnauthorizedError
 from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
+from app.domain.rag import EmbeddingClient
 from app.repositories.api_key_repo import ApiKeyRepository
+from app.repositories.cache import (
+    CacheMetrics,
+    CachingCommuteProvider,
+    CachingEmbeddingClient,
+    CachingLLMClient,
+    RedisCacheStore,
+)
 from app.repositories.commute import PtvCommuteProvider
 from app.repositories.db import create_db_engine, create_session_factory
+from app.repositories.embeddings import (
+    BedrockTitanEmbeddingClient,
+    DeterministicHashEmbeddingClient,
+)
 from app.repositories.llm_bedrock import BedrockConverseClient
 from app.repositories.rate_limiter import RedisTokenBucketRateLimiter
 from app.services.agent import AgentOrchestrator
@@ -172,29 +185,129 @@ def require_authenticated_client(
     return principal
 
 
+def get_or_create_cache_store(request: Request) -> CacheStore:
+    """Return an injected CacheStore or lazily build Fail-Open RedisCacheStore."""
+    store: CacheStore | None = getattr(request.app.state, "cache_store", None)
+    if store is None:
+        store = RedisCacheStore(get_or_create_redis(request))
+        request.app.state.cache_store = store
+    return store
+
+
+def get_cache_metrics(request: Request) -> CacheMetrics:
+    """Return the app-scoped CacheMetrics instance."""
+    metrics: CacheMetrics | None = getattr(request.app.state, "cache_metrics", None)
+    if metrics is None:
+        metrics = CacheMetrics()
+        request.app.state.cache_metrics = metrics
+    return metrics
+
+
 def get_or_create_llm_client(request: Request) -> LLMClient:
-    """Return an injected LLMClient or lazily build the Amazon Bedrock Converse adapter."""
+    """Return an injected LLMClient or lazily build (and optionally cache-wrap) Bedrock."""
     client: LLMClient | None = getattr(request.app.state, "llm_client", None)
+    settings: Settings = request.app.state.settings
     if client is None:
-        settings: Settings = request.app.state.settings
         client = BedrockConverseClient(
             model_id=settings.bedrock_model_id,
             region_name=settings.aws_region,
             profile_name=settings.aws_profile,
         )
+        if settings.cache_enabled:
+            client = CachingLLMClient(
+                client,
+                get_or_create_cache_store(request),
+                model_id=settings.bedrock_model_id,
+                ttl_secs=settings.cache_llm_ttl_secs,
+                metrics=get_cache_metrics(request),
+            )
         request.app.state.llm_client = client
+    elif (
+        settings.cache_enabled
+        and getattr(request.app.state, "explicit_cache_store", False)
+        and not isinstance(client, CachingLLMClient)
+    ):
+        client = CachingLLMClient(
+            client,
+            get_or_create_cache_store(request),
+            model_id=settings.bedrock_model_id,
+            ttl_secs=settings.cache_llm_ttl_secs,
+            metrics=get_cache_metrics(request),
+        )
+        request.app.state.llm_client = client
+    return client
+
+
+def get_or_create_embedding_client(request: Request) -> EmbeddingClient:
+    """Return an injected EmbeddingClient or lazily build (and optionally cache-wrap) one."""
+    client: EmbeddingClient | None = getattr(request.app.state, "embedding_client", None)
+    settings: Settings = request.app.state.settings
+    if client is None:
+        if settings.embedding_provider == "bedrock":
+            client = BedrockTitanEmbeddingClient(
+                model_id=settings.bedrock_embedding_model_id,
+                dimensions=settings.embedding_dimensions,
+                region_name=settings.aws_region,
+                profile_name=settings.aws_profile,
+            )
+        else:
+            client = DeterministicHashEmbeddingClient(
+                dimensions=settings.embedding_dimensions,
+            )
+        if settings.cache_enabled:
+            client = CachingEmbeddingClient(
+                client,
+                get_or_create_cache_store(request),
+                ttl_secs=settings.cache_embedding_ttl_secs,
+                metrics=get_cache_metrics(request),
+            )
+        request.app.state.embedding_client = client
+    elif (
+        settings.cache_enabled
+        and getattr(request.app.state, "explicit_cache_store", False)
+        and not isinstance(client, CachingEmbeddingClient)
+    ):
+        client = CachingEmbeddingClient(
+            client,
+            get_or_create_cache_store(request),
+            ttl_secs=settings.cache_embedding_ttl_secs,
+            metrics=get_cache_metrics(request),
+        )
+        request.app.state.embedding_client = client
     return client
 
 
 def get_or_create_commute_provider(request: Request) -> CommuteProvider:
     """Return an injected CommuteProvider or build the PTV/baseline provider."""
     provider: CommuteProvider | None = getattr(request.app.state, "commute_provider", None)
+    settings: Settings = request.app.state.settings
     if provider is None:
-        settings: Settings = request.app.state.settings
         provider = PtvCommuteProvider(
             dev_id=settings.ptv_dev_id,
             api_key=settings.ptv_api_key,
             timeout_secs=min(4.0, settings.agent_tool_timeout_secs),
+        )
+        has_ptv_creds = bool(
+            (settings.ptv_dev_id or "").strip() and (settings.ptv_api_key or "").strip()
+        )
+        if settings.cache_enabled and has_ptv_creds:
+            provider = CachingCommuteProvider(
+                provider,
+                get_or_create_cache_store(request),
+                ttl_secs=settings.cache_commute_ttl_secs,
+                metrics=get_cache_metrics(request),
+            )
+        request.app.state.commute_provider = provider
+    elif (
+        settings.cache_enabled
+        and getattr(request.app.state, "explicit_cache_store", False)
+        and not isinstance(provider, CachingCommuteProvider)
+    ):
+        provider = CachingCommuteProvider(
+            provider,
+            get_or_create_cache_store(request),
+            ttl_secs=settings.cache_commute_ttl_secs,
+            metrics=get_cache_metrics(request),
         )
         request.app.state.commute_provider = provider
     return provider
@@ -208,7 +321,12 @@ def get_agent_orchestrator(request: Request) -> AgentOrchestrator:
     if registry is None:
         session_factory = get_or_create_session_factory(request)
         commute_provider = get_or_create_commute_provider(request)
-        registry = build_suburb_tools(session_factory, commute_provider)
+        embedding_client = get_or_create_embedding_client(request)
+        registry = build_suburb_tools(
+            session_factory,
+            commute_provider,
+            embedding_client=embedding_client,
+        )
         request.app.state.tool_registry = registry
 
     return AgentOrchestrator(

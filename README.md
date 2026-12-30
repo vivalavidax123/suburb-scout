@@ -43,9 +43,10 @@ cp .env.example .env
 # 3. Start local PostgreSQL (pgvector) and Redis
 uv run poe up
 
-# 4. Run database migrations and idempotent data ingestion
+# 4. Run database migrations, idempotent data ingestion, and RAG guide indexing
 uv run poe migrate
 uv run poe ingest
+uv run poe index-guides
 
 # 5. Create a local API key (stored as SHA-256 hash only)
 uv run poe create-api-key --name local-dev
@@ -67,7 +68,16 @@ curl -X POST http://127.0.0.1:8000/v1/chat \
   -d '{"message": "Recommend 3 safe suburbs under $550/wk within 30 mins of CBD", "profile": "student", "property_type": "1br_flat"}'
 ```
 
-`POST /v1/chat` runs a bounded multi-step tool-calling agent over Amazon Bedrock Converse API (`BEDROCK_MODEL_ID`, default `amazon.nova-micro-v1:0` in `ap-southeast-2`) with parameterized SQL tools (`search_suburbs`, `get_suburb_profile`, `compare_suburbs`, `score_suburb`, `commute_time`), returning a grounded answer, structured suburb recommendations, per-step tool traces, and token usage. With `property_type: "all"`, rent is the reported all-properties median for the suburb's latest quarter; if none exists, it is derived as the unweighted median of that quarter's per-property-type medians (tool results mark which via `rent_basis`).
+`POST /v1/chat` runs a bounded multi-step tool-calling agent over Amazon Bedrock Converse API (`BEDROCK_MODEL_ID`, default `amazon.nova-micro-v1:0` in `ap-southeast-2`) with parameterized SQL tools (`search_suburbs`, `get_suburb_profile`, `compare_suburbs`, `score_suburb`, `commute_time`) plus hybrid RAG (`search_suburb_guides` combining `pgvector` HNSW cosine search and PostgreSQL full-text search via RRF), returning a grounded answer, structured suburb recommendations, per-step tool traces, and token usage. With `property_type: "all"`, rent is the reported all-properties median for the suburb's latest quarter; if none exists, it is derived as the unweighted median of that quarter's per-property-type medians (tool results mark which via `rent_basis`).
+
+### Hybrid RAG & Three-Tier Redis Caching
+
+- **Guide Indexing**: Run `uv run poe index-guides` after `uv run poe ingest` to index qualitative suburb guides (`suburb_documents`). Supports `--provider local` (deterministic offline hashing) and `--provider bedrock` (`amazon.titan-embed-text-v2:0`).
+- **3-Tier Redis Caching** (`CACHE_ENABLED=true`):
+  - **Embeddings** (`emb:{model_id}:{sha256}`, TTL 7d)
+  - **Exact LLM responses** (`llm:{model_id}:{sha256}`, TTL 1h — exact match only, never semantic)
+  - **External PTV commute lookups** (`ptv:{slug}:cbd:{15m_bucket}`, TTL 15m — skips `baseline_db` fallbacks)
+- **Failure Policy**: Cache decorators fail open on Redis cache errors (logging a warning and falling through to the origin), while the token-bucket rate limiter intentionally fails closed (`503`) on a full Redis outage to protect LLM spend.
 
 All `/v1/*` endpoints require `X-API-Key`, enforce atomic Redis Lua token-bucket rate limiting (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `429` + `Retry-After` when exhausted), propagate `X-Request-ID`, and return errors in RFC 9457 (`application/problem+json`) format.
 
