@@ -1,0 +1,4 @@
+# Copy to backend.hcl (gitignored) and fill in the bucket created by infra/terraform/bootstrap.
+bucket = "replace-with-your-unique-tf-state-bucket"
+key    = "suburb-scout/prod/terraform.tfstate"
+region = "ap-southeast-2"

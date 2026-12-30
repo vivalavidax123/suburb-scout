@@ -33,3 +33,13 @@ PLAN.md
 .claude/
 CLAUDE.md
 GEMINI.md
+
+# Terraform working directories and secret/state files (.terraform.lock.hcl is tracked)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl
+*.tfplan
+crash.log
