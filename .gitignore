@@ -43,3 +43,6 @@ GEMINI.md
 backend.hcl
 *.tfplan
 crash.log
+
+# Evaluation run outputs
+eval/results/

@@ -97,6 +97,7 @@ uv run poe typecheck         # mypy strict mode
 uv run poe test              # fast unit tests (no Docker required)
 uv run poe test-cov          # unit tests with coverage report and gate
 uv run poe test-integration  # PostgreSQL + Redis integration tests
+uv run poe eval              # 45-query offline evaluation & Cold/Warm cache ablation
 uv run poe check             # run lint + typecheck + unit tests
 ```
 

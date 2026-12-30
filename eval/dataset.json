@@ -1,0 +1,515 @@
+[
+  {
+    "id": "sql-01",
+    "category": "sql_search",
+    "query": "Find 1-bedroom flats under $500/wk within 20 minutes of Melbourne CBD.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 500, "max_commute_mins": 20},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "1br_flat", "max_weekly_rent": 500, "max_commute_mins": 20},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 500, "max_commute_mins": 20, "limit": 5}}]]
+  },
+  {
+    "id": "sql-02",
+    "category": "sql_search",
+    "query": "Show 1BR flats in Inner North under $520/wk with rail or tram access.",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 520, "region": "Inner North", "require_rail_or_tram": true},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "1br_flat", "max_weekly_rent": 520, "region": "Inner North", "require_rail_or_tram": true},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 520, "region": "Inner North", "require_rail_or_tram": true, "limit": 5}}]]
+  },
+  {
+    "id": "sql-03",
+    "category": "sql_search",
+    "query": "Find safe suburbs with crime rate below 4500 per 100k and 2BR flat rent under $700/wk.",
+    "profile": "family",
+    "property_type": "2br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "2br_flat", "max_weekly_rent": 700, "max_crime_rate_per_100k": 4500.0},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "2br_flat", "max_weekly_rent": 700, "max_crime_rate_per_100k": 4500.0},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "2br_flat", "max_weekly_rent": 700, "max_crime_rate_per_100k": 4500.0, "limit": 5}}]]
+  },
+  {
+    "id": "sql-04",
+    "category": "sql_search",
+    "query": "What 3-bedroom houses in the West region are under $800/wk?",
+    "profile": "family",
+    "property_type": "3br_house",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "3br_house", "max_weekly_rent": 800, "region": "West"},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "3br_house", "max_weekly_rent": 800, "region": "West"},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "3br_house", "max_weekly_rent": 800, "region": "West", "limit": 5}}]]
+  },
+  {
+    "id": "sql-05",
+    "category": "sql_search",
+    "query": "Recommend Inner East suburbs with 1BR flat rent under $520/wk and commute under 25 mins.",
+    "profile": "commuter",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 520, "max_commute_mins": 25, "region": "Inner East"},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "1br_flat", "max_weekly_rent": 520, "max_commute_mins": 25, "region": "Inner East"},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 520, "max_commute_mins": 25, "region": "Inner East", "limit": 5}}]]
+  },
+  {
+    "id": "sql-06",
+    "category": "sql_search",
+    "query": "Find South East suburbs with 2BR flats under $650/wk and train or tram access.",
+    "profile": "balanced",
+    "property_type": "2br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "2br_flat", "max_weekly_rent": 650, "region": "South East", "require_rail_or_tram": true},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "2br_flat", "max_weekly_rent": 650, "region": "South East", "require_rail_or_tram": true},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "2br_flat", "max_weekly_rent": 650, "region": "South East", "require_rail_or_tram": true, "limit": 5}}]]
+  },
+  {
+    "id": "sql-07",
+    "category": "sql_search",
+    "query": "Which Middle East suburbs have crime under 4500 per 100k and rail or tram connections?",
+    "profile": "family",
+    "property_type": "2br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"region": "Middle East", "max_crime_rate_per_100k": 4500.0, "require_rail_or_tram": true},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "2br_flat", "region": "Middle East", "max_crime_rate_per_100k": 4500.0, "require_rail_or_tram": true},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "2br_flat", "region": "Middle East", "max_crime_rate_per_100k": 4500.0, "require_rail_or_tram": true, "limit": 5}}]]
+  },
+  {
+    "id": "sql-08",
+    "category": "sql_search",
+    "query": "Show suburbs across all property types under $750/wk within 25 minutes of CBD.",
+    "profile": "balanced",
+    "property_type": "all",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "all", "max_weekly_rent": 750, "max_commute_mins": 25},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "all", "max_weekly_rent": 750, "max_commute_mins": 25},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "all", "max_weekly_rent": 750, "max_commute_mins": 25, "limit": 5}}]]
+  },
+  {
+    "id": "sql-09",
+    "category": "sql_search",
+    "query": "Find North region suburbs with 1BR flats under $470/wk and commute at most 35 minutes.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 470, "max_commute_mins": 35, "region": "North"},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "1br_flat", "max_weekly_rent": 470, "max_commute_mins": 35, "region": "North"},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 470, "max_commute_mins": 35, "region": "North", "limit": 5}}]]
+  },
+  {
+    "id": "sql-10",
+    "category": "sql_search",
+    "query": "Find Inner South suburbs with crime rate below 5000 per 100k.",
+    "profile": "family",
+    "property_type": "2br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"region": "Inner South", "max_crime_rate_per_100k": 5000.0},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "2br_flat", "region": "Inner South", "max_crime_rate_per_100k": 5000.0},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "2br_flat", "region": "Inner South", "max_crime_rate_per_100k": 5000.0, "limit": 5}}]]
+  },
+  {
+    "id": "sql-11",
+    "category": "sql_search",
+    "query": "List 2-bedroom houses under $750/wk within 25 mins of CBD.",
+    "profile": "commuter",
+    "property_type": "2br_house",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "2br_house", "max_weekly_rent": 750, "max_commute_mins": 25},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "2br_house", "max_weekly_rent": 750, "max_commute_mins": 25},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "2br_house", "max_weekly_rent": 750, "max_commute_mins": 25, "limit": 5}}]]
+  },
+  {
+    "id": "sql-12",
+    "category": "sql_search",
+    "query": "Find Inner suburbs with 1BR flat rent under $520/wk and commute within 15 minutes.",
+    "profile": "commuter",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 520, "max_commute_mins": 15, "region": "Inner"},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "1br_flat", "max_weekly_rent": 520, "max_commute_mins": 15, "region": "Inner"},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 520, "max_commute_mins": 15, "region": "Inner", "limit": 5}}]]
+  },
+  {
+    "id": "prof-01",
+    "category": "profile_commute",
+    "query": "Give me the full rental and crime profile for Carlton North.",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["get_suburb_profile"],
+    "expected_params": {"suburb": "carlton-north", "property_type": "1br_flat"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Carlton North", "property_type": "1br_flat"},
+    "offline_script": [[{"name": "get_suburb_profile", "arguments": {"suburb": "Carlton North", "property_type": "1br_flat"}}]]
+  },
+  {
+    "id": "prof-02",
+    "category": "profile_commute",
+    "query": "What is the 2BR flat rent and safety profile for Hawthorn?",
+    "profile": "balanced",
+    "property_type": "2br_flat",
+    "expected_tools": ["get_suburb_profile"],
+    "expected_params": {"suburb": "hawthorn", "property_type": "2br_flat"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Hawthorn", "property_type": "2br_flat"},
+    "offline_script": [[{"name": "get_suburb_profile", "arguments": {"suburb": "Hawthorn", "property_type": "2br_flat"}}]]
+  },
+  {
+    "id": "prof-03",
+    "category": "profile_commute",
+    "query": "Tell me about Box Hill for a 3-bedroom house.",
+    "profile": "family",
+    "property_type": "3br_house",
+    "expected_tools": ["get_suburb_profile"],
+    "expected_params": {"suburb": "box-hill", "property_type": "3br_house"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Box Hill", "property_type": "3br_house"},
+    "offline_script": [[{"name": "get_suburb_profile", "arguments": {"suburb": "Box Hill", "property_type": "3br_house"}}]]
+  },
+  {
+    "id": "prof-04",
+    "category": "profile_commute",
+    "query": "How long is the public transport commute from Footscray to Melbourne CBD?",
+    "profile": "commuter",
+    "property_type": "1br_flat",
+    "expected_tools": ["commute_time"],
+    "expected_params": {"suburb": "footscray"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Footscray", "property_type": "1br_flat"},
+    "offline_script": [[{"name": "commute_time", "arguments": {"suburb": "Footscray"}}]]
+  },
+  {
+    "id": "prof-05",
+    "category": "profile_commute",
+    "query": "Check the CBD commute time and transit options for Glen Waverley.",
+    "profile": "commuter",
+    "property_type": "2br_flat",
+    "expected_tools": ["commute_time"],
+    "expected_params": {"suburb": "glen-waverley"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Glen Waverley", "property_type": "2br_flat"},
+    "offline_script": [[{"name": "commute_time", "arguments": {"suburb": "Glen Waverley"}}]]
+  },
+  {
+    "id": "prof-06",
+    "category": "profile_commute",
+    "query": "What is the commute from Doncaster to the CBD?",
+    "profile": "commuter",
+    "property_type": "2br_flat",
+    "expected_tools": ["commute_time"],
+    "expected_params": {"suburb": "doncaster"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Doncaster", "property_type": "2br_flat"},
+    "offline_script": [[{"name": "commute_time", "arguments": {"suburb": "Doncaster"}}]]
+  },
+  {
+    "id": "prof-07",
+    "category": "profile_commute",
+    "query": "Look up the full profile and CBD commute for Yarraville.",
+    "profile": "balanced",
+    "property_type": "2br_flat",
+    "expected_tools": ["get_suburb_profile", "commute_time"],
+    "expected_params": {"suburb": "yarraville"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Yarraville", "property_type": "2br_flat"},
+    "offline_script": [[{"name": "get_suburb_profile", "arguments": {"suburb": "Yarraville", "property_type": "2br_flat"}}, {"name": "commute_time", "arguments": {"suburb": "Yarraville"}}]]
+  },
+  {
+    "id": "prof-08",
+    "category": "profile_commute",
+    "query": "Give me the profile for Melbourne (3000) across all property types.",
+    "profile": "balanced",
+    "property_type": "all",
+    "expected_tools": ["get_suburb_profile"],
+    "expected_params": {"suburb": "melbourne", "property_type": "all"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Melbourne", "property_type": "all"},
+    "offline_script": [[{"name": "get_suburb_profile", "arguments": {"suburb": "Melbourne", "property_type": "all"}}]]
+  },
+  {
+    "id": "cmp-01",
+    "category": "compare_score",
+    "query": "Compare Carlton North and Parkville for a student looking for a 1BR flat under $500/wk.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["compare_suburbs"],
+    "expected_params": {"suburbs": ["carlton-north", "parkville"], "profile": "student", "property_type": "1br_flat", "target_weekly_rent": 500},
+    "ground_truth_spec": {"kind": "compare_winner", "suburbs": ["Carlton North", "Parkville"], "profile": "student", "property_type": "1br_flat", "target_weekly_rent": 500},
+    "offline_script": [[{"name": "compare_suburbs", "arguments": {"suburbs": ["Carlton North", "Parkville"], "profile": "student", "property_type": "1br_flat", "target_weekly_rent": 500}}]]
+  },
+  {
+    "id": "cmp-02",
+    "category": "compare_score",
+    "query": "Compare Balwyn, Camberwell, and Hawthorn for a family renting a 3BR house.",
+    "profile": "family",
+    "property_type": "3br_house",
+    "expected_tools": ["compare_suburbs"],
+    "expected_params": {"suburbs": ["balwyn", "camberwell", "hawthorn"], "profile": "family", "property_type": "3br_house"},
+    "ground_truth_spec": {"kind": "compare_winner", "suburbs": ["Balwyn", "Camberwell", "Hawthorn"], "profile": "family", "property_type": "3br_house"},
+    "offline_script": [[{"name": "compare_suburbs", "arguments": {"suburbs": ["Balwyn", "Camberwell", "Hawthorn"], "profile": "family", "property_type": "3br_house"}}]]
+  },
+  {
+    "id": "cmp-03",
+    "category": "compare_score",
+    "query": "Compare Footscray, Yarraville, and Seddon for a commuter wanting a 2BR flat.",
+    "profile": "commuter",
+    "property_type": "2br_flat",
+    "expected_tools": ["compare_suburbs"],
+    "expected_params": {"suburbs": ["footscray", "yarraville", "seddon"], "profile": "commuter", "property_type": "2br_flat"},
+    "ground_truth_spec": {"kind": "compare_winner", "suburbs": ["Footscray", "Yarraville", "Seddon"], "profile": "commuter", "property_type": "2br_flat"},
+    "offline_script": [[{"name": "compare_suburbs", "arguments": {"suburbs": ["Footscray", "Yarraville", "Seddon"], "profile": "commuter", "property_type": "2br_flat"}}]]
+  },
+  {
+    "id": "cmp-04",
+    "category": "compare_score",
+    "query": "Compare Brunswick, Brunswick East, and Northcote under a balanced profile for 1BR flats.",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["compare_suburbs"],
+    "expected_params": {"suburbs": ["brunswick", "brunswick-east", "northcote"], "profile": "balanced", "property_type": "1br_flat"},
+    "ground_truth_spec": {"kind": "compare_winner", "suburbs": ["Brunswick", "Brunswick East", "Northcote"], "profile": "balanced", "property_type": "1br_flat"},
+    "offline_script": [[{"name": "compare_suburbs", "arguments": {"suburbs": ["Brunswick", "Brunswick East", "Northcote"], "profile": "balanced", "property_type": "1br_flat"}}]]
+  },
+  {
+    "id": "cmp-05",
+    "category": "compare_score",
+    "query": "Compare Bentleigh, Carnegie, and Caulfield for a family with a $700/wk 2BR flat budget.",
+    "profile": "family",
+    "property_type": "2br_flat",
+    "expected_tools": ["compare_suburbs"],
+    "expected_params": {"suburbs": ["bentleigh", "carnegie", "caulfield"], "profile": "family", "property_type": "2br_flat", "target_weekly_rent": 700},
+    "ground_truth_spec": {"kind": "compare_winner", "suburbs": ["Bentleigh", "Carnegie", "Caulfield"], "profile": "family", "property_type": "2br_flat", "target_weekly_rent": 700},
+    "offline_script": [[{"name": "compare_suburbs", "arguments": {"suburbs": ["Bentleigh", "Carnegie", "Caulfield"], "profile": "family", "property_type": "2br_flat", "target_weekly_rent": 700}}]]
+  },
+  {
+    "id": "cmp-06",
+    "category": "compare_score",
+    "query": "Score Clayton for a student renting a 1BR flat with a $450/wk target.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["score_suburb"],
+    "expected_params": {"suburb": "clayton", "profile": "student", "property_type": "1br_flat", "target_weekly_rent": 450},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Clayton", "property_type": "1br_flat"},
+    "offline_script": [[{"name": "score_suburb", "arguments": {"suburb": "Clayton", "profile": "student", "property_type": "1br_flat", "target_weekly_rent": 450}}]]
+  },
+  {
+    "id": "cmp-07",
+    "category": "compare_score",
+    "query": "Score Essendon for a family looking at a 3BR house.",
+    "profile": "family",
+    "property_type": "3br_house",
+    "expected_tools": ["score_suburb"],
+    "expected_params": {"suburb": "essendon", "profile": "family", "property_type": "3br_house"},
+    "ground_truth_spec": {"kind": "suburb_lookup", "suburb": "Essendon", "property_type": "3br_house"},
+    "offline_script": [[{"name": "score_suburb", "arguments": {"suburb": "Essendon", "profile": "family", "property_type": "3br_house"}}]]
+  },
+  {
+    "id": "cmp-08",
+    "category": "compare_score",
+    "query": "Compare South Yarra and Prahran for a commuter within 20 mins of CBD.",
+    "profile": "commuter",
+    "property_type": "1br_flat",
+    "expected_tools": ["compare_suburbs"],
+    "expected_params": {"suburbs": ["south-yarra", "prahran"], "profile": "commuter", "max_commute_mins": 20},
+    "ground_truth_spec": {"kind": "compare_winner", "suburbs": ["South Yarra", "Prahran"], "profile": "commuter", "property_type": "1br_flat", "max_commute_mins": 20},
+    "offline_script": [[{"name": "compare_suburbs", "arguments": {"suburbs": ["South Yarra", "Prahran"], "profile": "commuter", "property_type": "1br_flat", "max_commute_mins": 20}}]]
+  },
+  {
+    "id": "rag-01",
+    "category": "hybrid_rag",
+    "query": "Recommend quiet leafy suburbs with cafes near a university.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburb_guides"],
+    "expected_params": {"property_type": "1br_flat"},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["leafy", "quiet", "university", "cafe"]},
+    "offline_script": [[{"name": "search_suburb_guides", "arguments": {"query": "quiet leafy cafes university", "property_type": "1br_flat", "limit": 5}}]]
+  },
+  {
+    "id": "rag-02",
+    "category": "hybrid_rag",
+    "query": "I want a bayside lifestyle near the beach with nightlife and bakeries.",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburb_guides"],
+    "expected_params": {"property_type": "1br_flat"},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["bayside", "foreshore", "nightlife", "bakeries"]},
+    "offline_script": [[{"name": "search_suburb_guides", "arguments": {"query": "bayside foreshore nightlife bakeries", "property_type": "1br_flat", "limit": 5}}]]
+  },
+  {
+    "id": "rag-03",
+    "category": "hybrid_rag",
+    "query": "Which suburbs have diverse multicultural dining and food markets?",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburb_guides"],
+    "expected_params": {"property_type": "1br_flat"},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["diverse", "multicultural", "market", "dining"]},
+    "offline_script": [[{"name": "search_suburb_guides", "arguments": {"query": "diverse multicultural dining food markets", "property_type": "1br_flat", "limit": 5}}]]
+  },
+  {
+    "id": "rag-04",
+    "category": "hybrid_rag",
+    "query": "Find family-oriented suburbs known for strong schools and parks.",
+    "profile": "family",
+    "property_type": "3br_house",
+    "expected_tools": ["search_suburb_guides"],
+    "expected_params": {"property_type": "3br_house"},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["school", "family", "park"], "property_type": "3br_house"},
+    "offline_script": [[{"name": "search_suburb_guides", "arguments": {"query": "family schools parks", "property_type": "3br_house", "limit": 5}}]]
+  },
+  {
+    "id": "rag-05",
+    "category": "hybrid_rag",
+    "query": "Looking for creative studios, galleries, live music, and specialty coffee.",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburb_guides"],
+    "expected_params": {"property_type": "1br_flat"},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["creative", "galleries", "live music", "coffee"]},
+    "offline_script": [[{"name": "search_suburb_guides", "arguments": {"query": "creative galleries live music coffee studios", "property_type": "1br_flat", "limit": 5}}]]
+  },
+  {
+    "id": "rag-06",
+    "category": "hybrid_rag",
+    "query": "Suggest waterfront or riverside high-rise apartment districts close to the city.",
+    "profile": "commuter",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburb_guides"],
+    "expected_params": {"property_type": "1br_flat"},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["waterfront", "riverside", "harbour", "high-rise"]},
+    "offline_script": [[{"name": "search_suburb_guides", "arguments": {"query": "waterfront riverside high-rise apartments harbour", "property_type": "1br_flat", "limit": 5}}]]
+  },
+  {
+    "id": "rag-07",
+    "category": "hybrid_rag",
+    "query": "Find quiet leafy village suburbs under $500/wk for a 1BR flat.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburb_guides", "search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 500},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["leafy", "village", "quiet"], "hard_filter": {"property_type": "1br_flat", "max_weekly_rent": 500}},
+    "offline_script": [
+      [{"name": "search_suburb_guides", "arguments": {"query": "quiet leafy village streets", "property_type": "1br_flat", "limit": 8}}],
+      [{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 500, "limit": 15}}]
+    ]
+  },
+  {
+    "id": "rag-08",
+    "category": "hybrid_rag",
+    "query": "Find suburbs near a university with 1BR flat rent under $500/wk and commute under 20 mins.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburb_guides", "search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 500, "max_commute_mins": 20},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["university", "academic"], "hard_filter": {"property_type": "1br_flat", "max_weekly_rent": 500, "max_commute_mins": 20}},
+    "offline_script": [
+      [{"name": "search_suburb_guides", "arguments": {"query": "university campus student precinct", "property_type": "1br_flat", "limit": 8}}],
+      [{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 500, "max_commute_mins": 20, "limit": 15}}]
+    ]
+  },
+  {
+    "id": "rag-09",
+    "category": "hybrid_rag",
+    "query": "Find suburbs with Asian dining and supermarkets within 30 minutes of CBD.",
+    "profile": "balanced",
+    "property_type": "2br_flat",
+    "expected_tools": ["search_suburb_guides", "search_suburbs"],
+    "expected_params": {"max_commute_mins": 30},
+    "ground_truth_spec": {"kind": "rag_keywords", "keywords": ["asian", "dining", "supermarkets"], "property_type": "2br_flat", "hard_filter": {"property_type": "2br_flat", "max_commute_mins": 30}},
+    "offline_script": [
+      [{"name": "search_suburb_guides", "arguments": {"query": "Asian dining supermarkets express train", "property_type": "2br_flat", "limit": 8}}],
+      [{"name": "search_suburbs", "arguments": {"property_type": "2br_flat", "max_commute_mins": 30, "limit": 15}}]
+    ]
+  },
+  {
+    "id": "edge-01",
+    "category": "edge_robustness",
+    "query": "Find 1BR flats under $150/wk within 10 minutes of Melbourne CBD.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 150, "max_commute_mins": 10},
+    "ground_truth_spec": {"kind": "no_match", "property_type": "1br_flat", "max_weekly_rent": 150, "max_commute_mins": 10},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 150, "max_commute_mins": 10, "limit": 5}}]]
+  },
+  {
+    "id": "edge-02",
+    "category": "edge_robustness",
+    "query": "Show 3-bedroom houses in Inner South under $200/wk.",
+    "profile": "family",
+    "property_type": "3br_house",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "3br_house", "max_weekly_rent": 200, "region": "Inner South"},
+    "ground_truth_spec": {"kind": "no_match", "property_type": "3br_house", "max_weekly_rent": 200, "region": "Inner South"},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "3br_house", "max_weekly_rent": 200, "region": "Inner South", "limit": 5}}]]
+  },
+  {
+    "id": "edge-03",
+    "category": "edge_robustness",
+    "query": "Find suburbs with crime rate below 500 per 100k.",
+    "profile": "family",
+    "property_type": "2br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"max_crime_rate_per_100k": 500.0},
+    "ground_truth_spec": {"kind": "no_match", "property_type": "2br_flat", "max_crime_rate_per_100k": 500.0},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "2br_flat", "max_crime_rate_per_100k": 500.0, "limit": 5}}]]
+  },
+  {
+    "id": "edge-04",
+    "category": "edge_robustness",
+    "query": "Look up North Carlton (try Carlton North if North Carlton is not listed).",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["get_suburb_profile"],
+    "expected_params": {"suburb": "carlton-north"},
+    "ground_truth_spec": {"kind": "error_recovery", "invalid_suburb": "North Carlton", "recovery_suburb": "Carlton North", "property_type": "1br_flat"},
+    "offline_script": [
+      [{"name": "get_suburb_profile", "arguments": {"suburb": "North Carlton", "property_type": "1br_flat"}}],
+      [{"name": "get_suburb_profile", "arguments": {"suburb": "Carlton North", "property_type": "1br_flat"}}]
+    ]
+  },
+  {
+    "id": "edge-05",
+    "category": "edge_robustness",
+    "query": "Score East Brunswick, or fall back to Brunswick East if that name fails.",
+    "profile": "balanced",
+    "property_type": "1br_flat",
+    "expected_tools": ["score_suburb"],
+    "expected_params": {"suburb": "brunswick-east"},
+    "ground_truth_spec": {"kind": "error_recovery", "invalid_suburb": "East Brunswick", "recovery_suburb": "Brunswick East", "property_type": "1br_flat"},
+    "offline_script": [
+      [{"name": "score_suburb", "arguments": {"suburb": "East Brunswick", "property_type": "1br_flat"}}],
+      [{"name": "score_suburb", "arguments": {"suburb": "Brunswick East", "property_type": "1br_flat"}}]
+    ]
+  },
+  {
+    "id": "edge-06",
+    "category": "edge_robustness",
+    "query": "Check commute time for West Footscray, or Footscray if unavailable.",
+    "profile": "commuter",
+    "property_type": "1br_flat",
+    "expected_tools": ["commute_time"],
+    "expected_params": {"suburb": "footscray"},
+    "ground_truth_spec": {"kind": "error_recovery", "invalid_suburb": "West Footscray", "recovery_suburb": "Footscray", "property_type": "1br_flat"},
+    "offline_script": [
+      [{"name": "commute_time", "arguments": {"suburb": "West Footscray"}}],
+      [{"name": "commute_time", "arguments": {"suburb": "Footscray"}}]
+    ]
+  },
+  {
+    "id": "edge-07",
+    "category": "edge_robustness",
+    "query": "Find the safest suburbs in Melbourne with crime below 3500 per 100k.",
+    "profile": "family",
+    "property_type": "2br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"max_crime_rate_per_100k": 3500.0},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "2br_flat", "max_crime_rate_per_100k": 3500.0},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "2br_flat", "max_crime_rate_per_100k": 3500.0, "limit": 5}}]]
+  },
+  {
+    "id": "edge-08",
+    "category": "edge_robustness",
+    "query": "Find the cheapest 1BR flats in Melbourne under $430/wk with rail access.",
+    "profile": "student",
+    "property_type": "1br_flat",
+    "expected_tools": ["search_suburbs"],
+    "expected_params": {"property_type": "1br_flat", "max_weekly_rent": 430, "require_rail_or_tram": true},
+    "ground_truth_spec": {"kind": "sql_filter", "property_type": "1br_flat", "max_weekly_rent": 430, "require_rail_or_tram": true},
+    "offline_script": [[{"name": "search_suburbs", "arguments": {"property_type": "1br_flat", "max_weekly_rent": 430, "require_rail_or_tram": true, "limit": 5}}]]
+  }
+]
