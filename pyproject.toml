@@ -27,6 +27,7 @@ dev = [
     "mypy>=1.14.0",
     "pre-commit>=4.0.0",
     "poethepoet>=0.32.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [tool.ruff]
@@ -60,6 +61,20 @@ markers = [
     "integration: tests requiring a running local PostgreSQL database",
 ]
 
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@overload",
+    "^\\s*\\.\\.\\.\\s*$",
+]
+
 [tool.poe.tasks]
 up = "docker compose up -d"
 down = "docker compose down"
@@ -69,6 +84,7 @@ ingest = "python -m app.services.ingestion"
 index-guides = "python -m app.services.indexing"
 create-api-key = "python -m app.services.api_keys"
 test = "pytest -m 'not integration'"
+test-cov = "pytest -m 'not integration' --cov=app --cov-report=term-missing --cov-fail-under=80"
 test-integration = "pytest -m integration"
 lint = [{ cmd = "ruff check ." }, { cmd = "ruff format --check ." }]
 format = [{ cmd = "ruff check --fix ." }, { cmd = "ruff format ." }]
