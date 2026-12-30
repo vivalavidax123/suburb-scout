@@ -1,0 +1,21 @@
+# Copy to terraform.tfvars (gitignored) before running terraform plan / apply.
+aws_region = "ap-southeast-2"
+
+# Fail-closed by default: the Lambda function runs outside a VPC to avoid ~$38/mo NAT Gateway
+# costs, so RDS (publicly_accessible = true, rds.force_ssl = 1, 32-char SSM password) cannot be
+# reached by Lambda until allowed_db_cidrs is deliberately configured here.
+allowed_db_cidrs = []
+
+# First-apply bootstrap order:
+# 1. terraform apply -target=module.api_lambda.aws_ecr_repository.app
+# 2. Build & push the initial linux/amd64 image (--provenance=false) to that ECR repository.
+# 3. Run full `terraform apply`.
+lambda_image_tag   = "latest"
+embedding_provider = "local"
+
+# Set false if your AWS environment already has a GitHub OIDC provider.
+create_github_oidc_provider = true
+github_oidc_subject         = "repo:vivalavidax123/suburb-scout:ref:refs/heads/main"
+
+# Keep false if a monthly AWS Budget already exists in the console.
+create_monthly_budget = false

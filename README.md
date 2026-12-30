@@ -108,6 +108,16 @@ docker run --rm -p 8000:8000 suburb-scout:local
 curl http://127.0.0.1:8000/health
 ```
 
+The production [Dockerfile](Dockerfile) includes AWS Lambda Web Adapter (`/opt/extensions/lambda-adapter`), which stays inert during local `docker run` and translates API Gateway HTTP API v2 proxy events on AWS Lambda with zero application code changes.
+
+### AWS Deployment (Terraform & GitHub Actions OIDC)
+
+Infrastructure as Code lives under `infra/terraform/` (`bootstrap/` for the S3 remote-state bucket with native `use_lockfile = true` locking, `modules/network_db/`, `modules/api_lambda/`, `modules/github_oidc/`, and `envs/prod/`):
+
+- **Cost-Capped Topology**: Lambda runs outside a VPC (avoiding `~$38/month` NAT Gateway / VPC interface endpoint charges) while RDS PostgreSQL 16 (`db.t4g.micro`, `pgvector`-ready) enforces TLS (`rds.force_ssl=1`), uses a 32-character random password stored in SSM Parameter Store (`SecureString`, `connect_timeout=5`), and defaults to a fail-closed security group (`allowed_db_cidrs = []`). An EventBridge Scheduler job stops RDS nightly at `23:00 Australia/Melbourne` (start manually via `aws rds start-db-instance` before demos).
+- **Cold-Start Secret Loading**: On AWS Lambda, setting the process environment variable `SSM_PARAMETER_PREFIX=/suburb-scout/prod` loads allowlisted secrets (`DATABASE_URL`, `REDIS_URL`, `PTV_DEV_ID`, `PTV_API_KEY`) from SSM Parameter Store at startup without storing plaintext secrets in Git or Lambda environment variables.
+- **First-Apply Bootstrap & OIDC Deploys**: Apply `infra/terraform/bootstrap` once, copy `backend.hcl.example` and `terraform.tfvars.example` in `infra/terraform/envs/prod/`, run `terraform apply -target=module.api_lambda.aws_ecr_repository.app`, push an initial `linux/amd64` image (`--provenance=false`), then run full `terraform apply`. Subsequent container deployments run via `.github/workflows/deploy.yml` using short-lived GitHub Actions OIDC STS tokens (zero long-lived AWS access keys).
+
 Stop local containers when finished:
 
 ```bash
