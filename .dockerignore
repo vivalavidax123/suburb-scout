@@ -18,6 +18,7 @@ GEMINI.md
 to-try.md
 tests
 docs
+eval
 infra
 docker-compose.yml
 .pre-commit-config.yaml

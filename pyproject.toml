@@ -83,10 +83,11 @@ migrate = "alembic upgrade head"
 ingest = "python -m app.services.ingestion"
 index-guides = "python -m app.services.indexing"
 create-api-key = "python -m app.services.api_keys"
+eval = "python -m eval.runner --mode offline --ablation-cache"
 test = "pytest -m 'not integration'"
 test-cov = "pytest -m 'not integration' --cov=app --cov-report=term-missing --cov-fail-under=80"
 test-integration = "pytest -m integration"
 lint = [{ cmd = "ruff check ." }, { cmd = "ruff format --check ." }]
 format = [{ cmd = "ruff check --fix ." }, { cmd = "ruff format ." }]
-typecheck = "mypy app tests"
+typecheck = "mypy app tests eval"
 check = ["lint", "typecheck", "test"]
