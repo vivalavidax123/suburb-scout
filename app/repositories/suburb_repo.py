@@ -3,12 +3,17 @@
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 
-from sqlalchemy import func, not_, or_, select
+from sqlalchemy import Integer, Subquery, case, cast, func, literal, not_, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, selectinload
 
-from app.domain.models import CrimeMetricRecord, RentalMetricRecord, SuburbRecord
+from app.domain.agent import SuburbSearchRow
+from app.domain.models import CrimeMetricRecord, PropertyType, RentalMetricRecord, SuburbRecord
+from app.domain.normalization import normalize_suburb_name, slugify_suburb
 from app.repositories.orm import CrimeMetricORM, IngestionRunORM, RentalMetricORM, SuburbORM
+
+RENT_BASIS_REPORTED = "reported"
+RENT_BASIS_DERIVED = "derived_median_of_property_type_medians"
 
 
 class SuburbRepository:
@@ -239,6 +244,200 @@ class SuburbRepository:
             .where(SuburbORM.slug == slug.strip().lower())
         )
         return self._session.scalar(stmt)
+
+    @staticmethod
+    def _row_to_search_record(
+        suburb: SuburbORM,
+        property_type: str | None,
+        median_weekly_rent: int | None,
+        rent_period: str | None,
+        rent_basis: str | None,
+        crime_rate_per_100k: float | None,
+        crime_year: int | None,
+    ) -> SuburbSearchRow:
+        return SuburbSearchRow(
+            slug=suburb.slug,
+            name=suburb.name,
+            postcode=suburb.postcode,
+            state=suburb.state,
+            lga=suburb.lga,
+            region=suburb.region,
+            latitude=suburb.latitude,
+            longitude=suburb.longitude,
+            population=suburb.population,
+            cbd_distance_km=suburb.cbd_distance_km,
+            cbd_commute_mins=suburb.cbd_commute_mins,
+            transit_modes=tuple(suburb.transit_modes),
+            description=suburb.description,
+            property_type=property_type,
+            median_weekly_rent=median_weekly_rent,
+            rent_period=rent_period,
+            rent_basis=rent_basis,
+            crime_rate_per_100k=crime_rate_per_100k,
+            crime_year=crime_year,
+        )
+
+    @staticmethod
+    def _latest_rent_subquery(property_type: PropertyType) -> Subquery:
+        """Latest rent per suburb.
+
+        ``all`` uses the reported all-properties median from the suburb's latest quarter,
+        or else the median of that quarter's per-property-type medians.
+        """
+        if property_type is not PropertyType.ALL:
+            return (
+                select(
+                    RentalMetricORM.suburb_id.label("suburb_id"),
+                    RentalMetricORM.property_type.label("property_type"),
+                    RentalMetricORM.median_weekly_rent.label("median_weekly_rent"),
+                    RentalMetricORM.period.label("rent_period"),
+                    literal(RENT_BASIS_REPORTED).label("rent_basis"),
+                )
+                .where(RentalMetricORM.property_type == property_type.value)
+                .distinct(RentalMetricORM.suburb_id)
+                .order_by(RentalMetricORM.suburb_id, RentalMetricORM.period.desc())
+                .subquery()
+            )
+
+        ranked = select(
+            RentalMetricORM.suburb_id,
+            RentalMetricORM.property_type,
+            RentalMetricORM.median_weekly_rent,
+            RentalMetricORM.period,
+            func.rank()
+            .over(
+                partition_by=RentalMetricORM.suburb_id,
+                order_by=RentalMetricORM.period.desc(),
+            )
+            .label("period_rank"),
+        ).subquery()
+        reported = func.max(ranked.c.median_weekly_rent).filter(
+            ranked.c.property_type == PropertyType.ALL.value
+        )
+        derived = func.percentile_cont(0.5).within_group(ranked.c.median_weekly_rent)
+        return (
+            select(
+                ranked.c.suburb_id.label("suburb_id"),
+                literal(PropertyType.ALL.value).label("property_type"),
+                cast(func.coalesce(reported, derived), Integer).label("median_weekly_rent"),
+                func.max(ranked.c.period).label("rent_period"),
+                case(
+                    (reported.is_not(None), RENT_BASIS_REPORTED),
+                    else_=RENT_BASIS_DERIVED,
+                ).label("rent_basis"),
+            )
+            .where(ranked.c.period_rank == 1)
+            .group_by(ranked.c.suburb_id)
+            .subquery()
+        )
+
+    def search_suburbs(
+        self,
+        *,
+        property_type: PropertyType = PropertyType.ONE_BR_FLAT,
+        max_weekly_rent: int | None = None,
+        max_commute_mins: int | None = None,
+        max_crime_rate_per_100k: float | None = None,
+        region: str | None = None,
+        require_rail_or_tram: bool = False,
+        limit: int = 10,
+    ) -> list[SuburbSearchRow]:
+        """Parameterized SQL search joining latest rent and crime metrics per suburb."""
+        latest_rent = self._latest_rent_subquery(property_type)
+        latest_crime = (
+            select(
+                CrimeMetricORM.suburb_id.label("suburb_id"),
+                CrimeMetricORM.rate_per_100k.label("crime_rate_per_100k"),
+                CrimeMetricORM.year.label("crime_year"),
+            )
+            .distinct(CrimeMetricORM.suburb_id)
+            .order_by(CrimeMetricORM.suburb_id, CrimeMetricORM.year.desc())
+            .subquery()
+        )
+        stmt = (
+            select(
+                SuburbORM,
+                latest_rent.c.property_type,
+                latest_rent.c.median_weekly_rent,
+                latest_rent.c.rent_period,
+                latest_rent.c.rent_basis,
+                latest_crime.c.crime_rate_per_100k,
+                latest_crime.c.crime_year,
+            )
+            .outerjoin(latest_rent, SuburbORM.id == latest_rent.c.suburb_id)
+            .outerjoin(latest_crime, SuburbORM.id == latest_crime.c.suburb_id)
+        )
+
+        if max_weekly_rent is not None:
+            stmt = stmt.where(latest_rent.c.median_weekly_rent <= max_weekly_rent)
+        if max_commute_mins is not None:
+            stmt = stmt.where(SuburbORM.cbd_commute_mins <= max_commute_mins)
+        if max_crime_rate_per_100k is not None:
+            stmt = stmt.where(latest_crime.c.crime_rate_per_100k <= max_crime_rate_per_100k)
+        if region is not None and region.strip():
+            stmt = stmt.where(func.lower(SuburbORM.region) == region.strip().lower())
+        if require_rail_or_tram:
+            stmt = stmt.where(
+                or_(
+                    SuburbORM.transit_modes.contains(["train"]),
+                    SuburbORM.transit_modes.contains(["tram"]),
+                )
+            )
+
+        stmt = stmt.order_by(
+            latest_rent.c.median_weekly_rent.asc().nulls_last(),
+            SuburbORM.name_normalized.asc(),
+        ).limit(limit)
+
+        rows = self._session.execute(stmt).all()
+        return [
+            self._row_to_search_record(suburb, prop, rent, period, basis, crime_rate, crime_year)
+            for suburb, prop, rent, period, basis, crime_rate, crime_year in rows
+        ]
+
+    def find_suburb_with_latest_metrics(
+        self,
+        query: str,
+        *,
+        property_type: PropertyType = PropertyType.ONE_BR_FLAT,
+    ) -> SuburbSearchRow | None:
+        """Resolve a suburb by normalized name or slug with latest rent and crime metrics."""
+        normalized = normalize_suburb_name(query)
+        if not normalized:
+            return None
+        slug = slugify_suburb(query)
+
+        latest_rent = self._latest_rent_subquery(property_type)
+        latest_crime = (
+            select(
+                CrimeMetricORM.suburb_id.label("suburb_id"),
+                CrimeMetricORM.rate_per_100k.label("crime_rate_per_100k"),
+                CrimeMetricORM.year.label("crime_year"),
+            )
+            .distinct(CrimeMetricORM.suburb_id)
+            .order_by(CrimeMetricORM.suburb_id, CrimeMetricORM.year.desc())
+            .subquery()
+        )
+        stmt = (
+            select(
+                SuburbORM,
+                latest_rent.c.property_type,
+                latest_rent.c.median_weekly_rent,
+                latest_rent.c.rent_period,
+                latest_rent.c.rent_basis,
+                latest_crime.c.crime_rate_per_100k,
+                latest_crime.c.crime_year,
+            )
+            .outerjoin(latest_rent, SuburbORM.id == latest_rent.c.suburb_id)
+            .outerjoin(latest_crime, SuburbORM.id == latest_crime.c.suburb_id)
+            .where(or_(SuburbORM.name_normalized == normalized, SuburbORM.slug == slug))
+            .limit(1)
+        )
+        row = self._session.execute(stmt).first()
+        if row is None:
+            return None
+        suburb, prop, rent, period, basis, crime_rate, crime_year = row
+        return self._row_to_search_record(suburb, prop, rent, period, basis, crime_rate, crime_year)
 
     def count_summary(self) -> dict[str, int]:
         """Return table row counts across all Phase 1 tables."""

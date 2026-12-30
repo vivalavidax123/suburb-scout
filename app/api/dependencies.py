@@ -12,12 +12,17 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
+from app.domain.agent import CommuteProvider, LLMClient
 from app.domain.auth import ApiKeyPrincipal, hash_api_key, verify_api_key_hash
 from app.domain.errors import RateLimitExceededError, ServiceUnavailableError, UnauthorizedError
 from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
 from app.repositories.api_key_repo import ApiKeyRepository
+from app.repositories.commute import PtvCommuteProvider
 from app.repositories.db import create_db_engine, create_session_factory
+from app.repositories.llm_bedrock import BedrockConverseClient
 from app.repositories.rate_limiter import RedisTokenBucketRateLimiter
+from app.services.agent import AgentOrchestrator
+from app.services.tools import ToolRegistry, build_suburb_tools
 
 # Errors meaning PostgreSQL is unreachable; other SQLAlchemy errors are bugs and surface as 500.
 DB_UNAVAILABLE_ERRORS = (OperationalError, InterfaceError, PoolTimeoutError)
@@ -167,5 +172,55 @@ def require_authenticated_client(
     return principal
 
 
+def get_or_create_llm_client(request: Request) -> LLMClient:
+    """Return an injected LLMClient or lazily build the Amazon Bedrock Converse adapter."""
+    client: LLMClient | None = getattr(request.app.state, "llm_client", None)
+    if client is None:
+        settings: Settings = request.app.state.settings
+        client = BedrockConverseClient(
+            model_id=settings.bedrock_model_id,
+            region_name=settings.aws_region,
+            profile_name=settings.aws_profile,
+        )
+        request.app.state.llm_client = client
+    return client
+
+
+def get_or_create_commute_provider(request: Request) -> CommuteProvider:
+    """Return an injected CommuteProvider or build the PTV/baseline provider."""
+    provider: CommuteProvider | None = getattr(request.app.state, "commute_provider", None)
+    if provider is None:
+        settings: Settings = request.app.state.settings
+        provider = PtvCommuteProvider(
+            dev_id=settings.ptv_dev_id,
+            api_key=settings.ptv_api_key,
+            timeout_secs=min(4.0, settings.agent_tool_timeout_secs),
+        )
+        request.app.state.commute_provider = provider
+    return provider
+
+
+def get_agent_orchestrator(request: Request) -> AgentOrchestrator:
+    """Build an AgentOrchestrator wired to the configured LLMClient and ToolRegistry."""
+    settings: Settings = request.app.state.settings
+    llm_client = get_or_create_llm_client(request)
+    registry: ToolRegistry | None = getattr(request.app.state, "tool_registry", None)
+    if registry is None:
+        session_factory = get_or_create_session_factory(request)
+        commute_provider = get_or_create_commute_provider(request)
+        registry = build_suburb_tools(session_factory, commute_provider)
+        request.app.state.tool_registry = registry
+
+    return AgentOrchestrator(
+        llm_client=llm_client,
+        tool_registry=registry,
+        max_steps=settings.agent_max_steps,
+        time_budget_secs=settings.agent_time_budget_secs,
+        tool_timeout_secs=settings.agent_tool_timeout_secs,
+        max_tokens=settings.bedrock_max_tokens,
+    )
+
+
 AuthenticatedClient = Annotated[ApiKeyPrincipal, Depends(require_authenticated_client)]
 DbSession = Annotated[Session, Depends(get_db_session)]
+AgentOrchestratorDep = Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)]
