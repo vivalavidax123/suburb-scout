@@ -1,5 +1,7 @@
 # Suburb Scout
 
+[![CI](https://github.com/vivalavidax123/suburb-scout/actions/workflows/ci.yml/badge.svg)](https://github.com/vivalavidax123/suburb-scout/actions/workflows/ci.yml)
+
 Melbourne suburb recommendation agent backend built with FastAPI, PostgreSQL (`pgvector`), Redis, Amazon Bedrock, and Terraform.
 
 Users describe housing preferences in natural language (budget, commute time to CBD, safety, lifestyle), and the agent orchestrates deterministic SQL tools, public transport lookups, and hybrid RAG retrieval to recommend suburbs with grounded explanations.
@@ -87,8 +89,17 @@ All `/v1/*` endpoints require `X-API-Key`, enforce atomic Redis Lua token-bucket
 uv run poe lint              # ruff check + format check
 uv run poe typecheck         # mypy strict mode
 uv run poe test              # fast unit tests (no Docker required)
-uv run poe test-integration  # PostgreSQL integration tests
+uv run poe test-cov          # unit tests with coverage report and gate
+uv run poe test-integration  # PostgreSQL + Redis integration tests
 uv run poe check             # run lint + typecheck + unit tests
+```
+
+### Container Build
+
+```bash
+docker build -t suburb-scout:local .
+docker run --rm -p 8000:8000 suburb-scout:local
+curl http://127.0.0.1:8000/health
 ```
 
 Stop local containers when finished:

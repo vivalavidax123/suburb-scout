@@ -1,0 +1,149 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv and Python 3.13
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Verify lockfile
+        run: uv lock --check
+
+      - name: Install dev dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run ruff lint and format checks
+        run: uv run poe lint
+
+      - name: Run mypy strict typecheck
+        run: uv run poe typecheck
+
+  unit-tests:
+    name: Unit Tests & Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv and Python 3.13
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Install dev dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run unit tests with coverage gate
+        run: uv run poe test-cov
+
+  integration-tests:
+    name: Integration Tests (pgvector + Redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: suburb_scout
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d suburb_scout"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/suburb_scout
+      REDIS_URL: redis://127.0.0.1:6379/0
+      EMBEDDING_PROVIDER: local
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv and Python 3.13
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Install dev dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run database migrations
+        run: uv run poe migrate
+
+      - name: Ingest Melbourne seed data
+        run: uv run poe ingest
+
+      - name: Index suburb guides for hybrid RAG
+        run: uv run poe index-guides
+
+      - name: Run integration test suite
+        run: uv run poe test-integration
+
+  container-build:
+    name: Container Build & Health Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build production Docker image
+        run: docker build -t suburb-scout:ci .
+
+      - name: Smoke-test /health inside container
+        run: |
+          docker run -d --name suburb-scout-smoke -p 8000:8000 suburb-scout:ci
+          for i in $(seq 1 15); do
+            if body=$(curl -fsS http://127.0.0.1:8000/health); then
+              echo "Health response: $body"
+              echo "$body" | grep -q '"status":"ok"'
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container failed /health smoke test"
+          exit 1
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs suburb-scout-smoke || true
+
+      - name: Clean up smoke-test container
+        if: always()
+        run: docker rm -f suburb-scout-smoke || true
