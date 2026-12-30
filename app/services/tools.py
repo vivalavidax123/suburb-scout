@@ -8,8 +8,11 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.domain.agent import CommuteProvider, SuburbSearchRow, ToolCall, ToolResult, ToolSpec
+from app.domain.errors import ServiceUnavailableError
 from app.domain.models import PropertyType, ScoringProfile, SuburbMetricsInput
+from app.domain.rag import EmbeddingClient
 from app.domain.scoring import DEFAULT_MAX_COMMUTE_MINS, score_suburb
+from app.repositories.rag_repo import SuburbDocumentRepository
 from app.repositories.suburb_repo import SuburbRepository
 
 
@@ -188,6 +191,26 @@ class CompareSuburbsArgs(BaseModel):
     max_commute_mins: int = Field(default=DEFAULT_MAX_COMMUTE_MINS, ge=5, le=180)
 
 
+class SearchSuburbGuidesArgs(BaseModel):
+    """Input parameters for hybrid RAG retrieval over Melbourne suburb guides."""
+
+    query: str = Field(
+        min_length=2,
+        max_length=300,
+        description="Qualitative lifestyle/neighbourhood query (e.g. 'quiet leafy parks cafes').",
+    )
+    property_type: PropertyType = Field(
+        default=PropertyType.ONE_BR_FLAT,
+        description="Property type used to join current weekly median rent.",
+    )
+    limit: int = Field(
+        default=5,
+        ge=1,
+        le=10,
+        description="Maximum number of matching suburb guides to return.",
+    )
+
+
 def _search_row_to_dict(row: SuburbSearchRow) -> dict[str, Any]:
     return {
         "slug": row.slug,
@@ -251,8 +274,9 @@ def _score_row(
 def build_suburb_tools(
     session_factory: sessionmaker[Session],
     commute_provider: CommuteProvider,
+    embedding_client: EmbeddingClient | None = None,
 ) -> ToolRegistry:
-    """Construct the 5 grounded Melbourne suburb tools with thread-safe per-call DB sessions."""
+    """Construct grounded Melbourne suburb tools with thread-safe per-call DB sessions."""
 
     def _handle_search_suburbs(args: SearchSuburbsArgs) -> dict[str, Any]:
         with session_factory() as session:
@@ -382,53 +406,109 @@ def build_suburb_tools(
             },
         }
 
-    return ToolRegistry(
-        [
-            ToolDefinition(
-                name="search_suburbs",
-                description=(
-                    "Filter Melbourne suburbs using parameterized SQL by weekly median rent, "
-                    "property type, CBD commute minutes, crime rate per 100k, region, "
-                    "and rail/tram access."
-                ),
-                args_model=SearchSuburbsArgs,
-                handler=_handle_search_suburbs,
+    tools = [
+        ToolDefinition(
+            name="search_suburbs",
+            description=(
+                "Filter Melbourne suburbs using parameterized SQL by weekly median rent, "
+                "property type, CBD commute minutes, crime rate per 100k, region, "
+                "and rail/tram access."
             ),
-            ToolDefinition(
-                name="get_suburb_profile",
-                description=(
-                    "Retrieve the full profile, description, all rental medians, and crime "
-                    "statistics for a single Melbourne suburb by name or slug."
-                ),
-                args_model=SuburbProfileArgs,
-                handler=_handle_get_suburb_profile,
+            args_model=SearchSuburbsArgs,
+            handler=_handle_search_suburbs,
+        ),
+        ToolDefinition(
+            name="get_suburb_profile",
+            description=(
+                "Retrieve the full profile, description, all rental medians, and crime "
+                "statistics for a single Melbourne suburb by name or slug."
             ),
-            ToolDefinition(
-                name="score_suburb",
-                description=(
-                    "Compute a 0-100 multi-pillar suitability score (affordability, safety, "
-                    "commute) for a single Melbourne suburb under a chosen weighting profile."
-                ),
-                args_model=ScoreSuburbArgs,
-                handler=_handle_score_suburb,
+            args_model=SuburbProfileArgs,
+            handler=_handle_get_suburb_profile,
+        ),
+        ToolDefinition(
+            name="score_suburb",
+            description=(
+                "Compute a 0-100 multi-pillar suitability score (affordability, safety, "
+                "commute) for a single Melbourne suburb under a chosen weighting profile."
             ),
-            ToolDefinition(
-                name="compare_suburbs",
-                description=(
-                    "Compare 2 to 5 Melbourne suburbs side-by-side with rents, crime rates, "
-                    "CBD commutes, and suitability scores ranked highest first."
-                ),
-                args_model=CompareSuburbsArgs,
-                handler=_handle_compare_suburbs,
+            args_model=ScoreSuburbArgs,
+            handler=_handle_score_suburb,
+        ),
+        ToolDefinition(
+            name="compare_suburbs",
+            description=(
+                "Compare 2 to 5 Melbourne suburbs side-by-side with rents, crime rates, "
+                "CBD commutes, and suitability scores ranked highest first."
             ),
-            ToolDefinition(
-                name="commute_time",
-                description=(
-                    "Look up weekday peak public-transport commute time and transit modes from "
-                    "a Melbourne suburb to Melbourne CBD."
-                ),
-                args_model=SuburbLookupArgs,
-                handler=_handle_commute_time,
+            args_model=CompareSuburbsArgs,
+            handler=_handle_compare_suburbs,
+        ),
+        ToolDefinition(
+            name="commute_time",
+            description=(
+                "Look up weekday peak public-transport commute time and transit modes from "
+                "a Melbourne suburb to Melbourne CBD."
             ),
-        ]
-    )
+            args_model=SuburbLookupArgs,
+            handler=_handle_commute_time,
+        ),
+    ]
+
+    if embedding_client is not None:
+        active_embedding_client = embedding_client
+
+        def _handle_search_suburb_guides(args: SearchSuburbGuidesArgs) -> dict[str, Any]:
+            # Compute query embedding BEFORE opening a DB connection (pool size is 2+2).
+            query_vector: tuple[float, ...] | None = None
+            mode = "hybrid"
+            try:
+                query_vector = active_embedding_client.embed(args.query)
+            except ServiceUnavailableError:
+                mode = "full_text_fallback"
+
+            with session_factory() as session:
+                rag_repo = SuburbDocumentRepository(session)
+                if rag_repo.count_for_model(active_embedding_client.model_id) == 0:
+                    return {
+                        "error": (
+                            "No suburb guides are indexed for embedding model "
+                            f"{active_embedding_client.model_id!r}. Run 'uv run poe index-guides'."
+                        )
+                    }
+                docs = rag_repo.hybrid_search(
+                    query=args.query,
+                    query_vector=query_vector,
+                    embedding_model=active_embedding_client.model_id,
+                    property_type=args.property_type,
+                    limit=args.limit,
+                )
+
+            return {
+                "count": len(docs),
+                "mode": mode,
+                "suburbs": [
+                    {
+                        **_search_row_to_dict(doc.suburb),
+                        "guide_title": doc.title,
+                        "guide_excerpt": doc.content,
+                        "rrf_score": round(doc.rrf_score, 4),
+                    }
+                    for doc in docs
+                ],
+            }
+
+        tools.append(
+            ToolDefinition(
+                name="search_suburb_guides",
+                description=(
+                    "Hybrid semantic + full-text search over Melbourne suburb lifestyle guides "
+                    "for qualitative preferences (e.g. quiet streets, cafes, parks, university "
+                    "precinct, bayside), joined with current rent and crime metrics."
+                ),
+                args_model=SearchSuburbGuidesArgs,
+                handler=_handle_search_suburb_guides,
+            )
+        )
+
+    return ToolRegistry(tools)
