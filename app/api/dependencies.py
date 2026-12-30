@@ -16,6 +16,7 @@ from app.domain.agent import CommuteProvider, LLMClient
 from app.domain.auth import ApiKeyPrincipal, hash_api_key, verify_api_key_hash
 from app.domain.cache import CacheStore
 from app.domain.errors import RateLimitExceededError, ServiceUnavailableError, UnauthorizedError
+from app.domain.observability import MetricsEmitter
 from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
 from app.domain.rag import EmbeddingClient
 from app.repositories.api_key_repo import ApiKeyRepository
@@ -33,6 +34,7 @@ from app.repositories.embeddings import (
     DeterministicHashEmbeddingClient,
 )
 from app.repositories.llm_bedrock import BedrockConverseClient
+from app.repositories.metrics_emf import CloudWatchEmfEmitter, NoopMetricsEmitter
 from app.repositories.rate_limiter import RedisTokenBucketRateLimiter
 from app.services.agent import AgentOrchestrator
 from app.services.tools import ToolRegistry, build_suburb_tools
@@ -194,11 +196,29 @@ def get_or_create_cache_store(request: Request) -> CacheStore:
     return store
 
 
+def get_metrics_emitter(request: Request) -> MetricsEmitter:
+    """Return the app-scoped MetricsEmitter (CloudWatch EMF or no-op)."""
+    emitter: MetricsEmitter | None = getattr(request.app.state, "metrics_emitter", None)
+    if emitter is None:
+        settings: Settings = request.app.state.settings
+        emitter = (
+            CloudWatchEmfEmitter(
+                namespace=settings.metrics_namespace,
+                service_name=settings.app_name,
+                environment=settings.app_env,
+            )
+            if settings.metrics_emf_enabled
+            else NoopMetricsEmitter()
+        )
+        request.app.state.metrics_emitter = emitter
+    return emitter
+
+
 def get_cache_metrics(request: Request) -> CacheMetrics:
     """Return the app-scoped CacheMetrics instance."""
     metrics: CacheMetrics | None = getattr(request.app.state, "cache_metrics", None)
     if metrics is None:
-        metrics = CacheMetrics()
+        metrics = CacheMetrics(emitter=get_metrics_emitter(request))
         request.app.state.cache_metrics = metrics
     return metrics
 
@@ -342,3 +362,4 @@ def get_agent_orchestrator(request: Request) -> AgentOrchestrator:
 AuthenticatedClient = Annotated[ApiKeyPrincipal, Depends(require_authenticated_client)]
 DbSession = Annotated[Session, Depends(get_db_session)]
 AgentOrchestratorDep = Annotated[AgentOrchestrator, Depends(get_agent_orchestrator)]
+MetricsEmitterDep = Annotated[MetricsEmitter, Depends(get_metrics_emitter)]

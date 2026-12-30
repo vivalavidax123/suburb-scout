@@ -28,6 +28,7 @@ from app.domain.cache import (
     embedding_cache_key,
     llm_cache_key,
 )
+from app.domain.observability import MetricDatum, MetricsEmitter, MetricUnit
 from app.domain.rag import EmbeddingClient
 
 logger = structlog.get_logger("app.cache")
@@ -38,8 +39,9 @@ _CACHEABLE_STOP_REASONS = frozenset({"end_turn", "tool_use"})
 class CacheMetrics:
     """Thread-safe hit/miss counters across embedding, llm, and commute cache tiers."""
 
-    def __init__(self) -> None:
+    def __init__(self, emitter: MetricsEmitter | None = None) -> None:
         self._lock = threading.Lock()
+        self._emitter = emitter
         self._counts: dict[str, list[int]] = {
             "embedding": [0, 0],
             "llm": [0, 0],
@@ -54,6 +56,18 @@ class CacheMetrics:
             else:
                 bucket[1] += 1
         logger.info("cache_lookup", tier=tier, hit=hit, **extra)
+        if self._emitter is not None:
+            try:
+                self._emitter.emit(
+                    operation=f"cache_{tier}",
+                    metrics=(
+                        MetricDatum("CacheHitCount", 1 if hit else 0, MetricUnit.COUNT),
+                        MetricDatum("CacheMissCount", 0 if hit else 1, MetricUnit.COUNT),
+                    ),
+                    properties={"tier": tier, **extra},
+                )
+            except Exception:
+                logger.warning("cache_metric_emit_failed", tier=tier)
 
     def snapshot(self) -> dict[str, CacheTierStats]:
         with self._lock:

@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,7 +16,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "suburb-scout"
+    app_name: str = Field(default="suburb-scout", min_length=1, max_length=1024)
     app_env: Literal["local", "test", "staging", "prod"] = "local"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/suburb_scout"
@@ -42,6 +42,27 @@ class Settings(BaseSettings):
     cache_embedding_ttl_secs: int = Field(default=604800, ge=60)
     cache_llm_ttl_secs: int = Field(default=3600, ge=60)
     cache_commute_ttl_secs: int = Field(default=900, ge=60)
+
+    metrics_emf_enabled: bool = True
+    metrics_namespace: str = Field(default="SuburbScout", min_length=1, max_length=1024)
+
+    @field_validator("app_name")
+    @classmethod
+    def _validate_app_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("app_name must not be blank.")
+        return cleaned
+
+    @field_validator("metrics_namespace")
+    @classmethod
+    def _validate_metrics_namespace(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("metrics_namespace must not be blank.")
+        if cleaned.startswith("AWS/"):
+            raise ValueError("metrics_namespace must not start with 'AWS/'.")
+        return cleaned
 
 
 @lru_cache

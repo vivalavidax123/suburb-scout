@@ -1,0 +1,181 @@
+{
+  "start": "-PT8H",
+  "periodOverride": "inherit",
+  "widgets": [
+    {
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 2,
+      "properties": {
+        "markdown": "# Suburb Scout — Service & LLM Observability\nCloudWatch EMF metrics emitted by `suburb-scout` (`Environment=prod`, namespace `SuburbScout`)."
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 2,
+      "width": 6,
+      "height": 4,
+      "properties": {
+        "title": "Chat Requests (Sum)",
+        "view": "singleValue",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "ChatRequestCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 6,
+      "y": 2,
+      "width": 6,
+      "height": 4,
+      "properties": {
+        "title": "Chat Errors (Sum)",
+        "view": "singleValue",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "ChatErrorCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 2,
+      "width": 6,
+      "height": 4,
+      "properties": {
+        "title": "Estimated LLM Cost USD (Sum)",
+        "view": "singleValue",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "EstimatedCostUsd", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 18,
+      "y": 2,
+      "width": 6,
+      "height": 4,
+      "properties": {
+        "title": "HTTP 5xx Errors (Sum)",
+        "view": "singleValue",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "Http5xxCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "http_request"]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "HTTP Requests & 4xx / 5xx Errors",
+        "view": "timeSeries",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "HttpRequestCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "http_request"],
+          ["SuburbScout", "Http4xxCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "http_request"],
+          ["SuburbScout", "Http5xxCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "http_request"]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 6,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Agent Steps, Tool Calls & Tool Errors",
+        "view": "timeSeries",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "AgentSteps", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"],
+          ["SuburbScout", "ToolCallCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"],
+          ["SuburbScout", "ToolErrorCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 12,
+      "width": 24,
+      "height": 6,
+      "properties": {
+        "title": "Latency Percentiles (p50 / p95 ms)",
+        "view": "timeSeries",
+        "region": "ap-southeast-2",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "ChatLatencyMs", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent", {"stat": "p50", "label": "Chat p50"}],
+          ["SuburbScout", "ChatLatencyMs", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent", {"stat": "p95", "label": "Chat p95"}],
+          ["SuburbScout", "HttpLatencyMs", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "http_request", {"stat": "p50", "label": "HTTP p50"}],
+          ["SuburbScout", "HttpLatencyMs", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "http_request", {"stat": "p95", "label": "HTTP p95"}]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 18,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "LLM Token Usage (Input / Output)",
+        "view": "timeSeries",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "LlmInputTokens", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"],
+          ["SuburbScout", "LlmOutputTokens", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "chat_agent"]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 18,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Three-Tier Cache Hits vs Misses",
+        "view": "timeSeries",
+        "region": "ap-southeast-2",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["SuburbScout", "CacheHitCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "cache_embedding", {"label": "Embedding Hits"}],
+          ["SuburbScout", "CacheMissCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "cache_embedding", {"label": "Embedding Misses"}],
+          ["SuburbScout", "CacheHitCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "cache_llm", {"label": "LLM Hits"}],
+          ["SuburbScout", "CacheMissCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "cache_llm", {"label": "LLM Misses"}],
+          ["SuburbScout", "CacheHitCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "cache_commute", {"label": "Commute Hits"}],
+          ["SuburbScout", "CacheMissCount", "ServiceName", "suburb-scout", "Environment", "prod", "Operation", "cache_commute", {"label": "Commute Misses"}]
+        ]
+      }
+    }
+  ]
+}

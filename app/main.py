@@ -16,11 +16,13 @@ from app.api.suburbs import router as suburbs_router
 from app.config import Settings, get_settings
 from app.domain.agent import CommuteProvider, LLMClient
 from app.domain.cache import CacheStore
+from app.domain.observability import MetricsEmitter
 from app.domain.ports import ApiKeyLookup, RateLimiter, ReadinessChecker
 from app.domain.rag import EmbeddingClient
 from app.logging import configure_logging
 from app.repositories.cache import CacheMetrics
 from app.repositories.db import create_session_factory
+from app.repositories.metrics_emf import CloudWatchEmfEmitter, NoopMetricsEmitter
 from app.services.tools import ToolRegistry
 
 
@@ -53,10 +55,25 @@ def create_app(
     commute_provider: CommuteProvider | None = None,
     embedding_client: EmbeddingClient | None = None,
     cache_store: CacheStore | None = None,
+    metrics_emitter: MetricsEmitter | None = None,
 ) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     resolved_settings = settings if settings is not None else get_settings()
     configure_logging(resolved_settings.log_level)
+
+    resolved_emitter: MetricsEmitter = (
+        metrics_emitter
+        if metrics_emitter is not None
+        else (
+            CloudWatchEmfEmitter(
+                namespace=resolved_settings.metrics_namespace,
+                service_name=resolved_settings.app_name,
+                environment=resolved_settings.app_env,
+            )
+            if resolved_settings.metrics_emf_enabled
+            else NoopMetricsEmitter()
+        )
+    )
 
     application = FastAPI(
         title=resolved_settings.app_name,
@@ -83,10 +100,11 @@ def create_app(
     application.state.embedding_client = embedding_client
     application.state.cache_store = cache_store
     application.state.explicit_cache_store = cache_store is not None
-    application.state.cache_metrics = CacheMetrics()
+    application.state.metrics_emitter = resolved_emitter
+    application.state.cache_metrics = CacheMetrics(emitter=resolved_emitter)
 
     register_exception_handlers(application)
-    application.add_middleware(RequestContextMiddleware)
+    application.add_middleware(RequestContextMiddleware, metrics_emitter=resolved_emitter)
 
     application.include_router(health_router)
     application.include_router(suburbs_router)

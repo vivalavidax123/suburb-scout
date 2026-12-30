@@ -81,6 +81,12 @@ curl -X POST http://127.0.0.1:8000/v1/chat \
   - **External PTV commute lookups** (`ptv:{slug}:cbd:{15m_bucket}`, TTL 15m — skips `baseline_db` fallbacks)
 - **Failure Policy**: Cache decorators fail open on Redis cache errors (logging a warning and falling through to the origin), while the token-bucket rate limiter intentionally fails closed (`503`) on a full Redis outage to protect LLM spend.
 
+### Observability & Cost Tracking (CloudWatch EMF)
+
+- **Per-Call LLM Cost Estimates**: `POST /v1/chat` includes lower-bound USD cost estimates (`usage.estimated_cost_usd` and `trace[*].estimated_cost_usd`) computed from Sydney (`ap-southeast-2`) on-demand Bedrock Converse pricing. Tier-2 Redis cache hits report `$0.0`.
+- **CloudWatch Embedded Metric Format (EMF)** (`METRICS_EMF_ENABLED=true`, `METRICS_NAMESPACE=SuburbScout`): emits single-line EMF JSON to stdout using a single low-cardinality dimension set (`ServiceName`, `Environment`, `Operation`) for HTTP requests (`http_request`, excluding `/health` and `/ready` probes), chat agent runs (`chat_agent`, both success and failure), and three-tier cache lookups (`cache_embedding`, `cache_llm`, `cache_commute`), with `request_id` attached as a root metadata property for CloudWatch Logs Insights correlation.
+- **Dashboard Template**: [infra/cloudwatch/dashboard.json](infra/cloudwatch/dashboard.json) provides a ready-to-deploy 24-column CloudWatch Dashboard definition matching the emitted EMF metrics and dimensions.
+
 All `/v1/*` endpoints require `X-API-Key`, enforce atomic Redis Lua token-bucket rate limiting (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `429` + `Retry-After` when exhausted), propagate `X-Request-ID`, and return errors in RFC 9457 (`application/problem+json`) format.
 
 ### Quality Checks
